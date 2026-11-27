@@ -89,6 +89,15 @@ export type TaxResponse = {
     estimated_tax_inr: string;
     tds_inr: string;
   };
+  by_financial_year: {
+    financial_year: string;
+    sales_count: number;
+    proceeds_inr: string;
+    realized_gain_inr: string;
+    taxable_gain_inr: string;
+    estimated_tax_inr: string;
+    tds_inr: string;
+  }[];
   tax_rate_pct: string;
   tds_rate_pct: string;
   fees_as_cost: boolean;
@@ -128,12 +137,19 @@ export class ApiError extends Error {
   }
 }
 
+/** Fired when a data request is refused because the visitor is not signed in (or the session ended). */
+export const UNAUTHORIZED_EVENT = "orbit:unauthorized";
+
 async function request<T>(path: string, init?: RequestInit & { signal?: AbortSignal }): Promise<T> {
   const response = await fetch(path, {
+    credentials: "same-origin",
     ...init,
     headers: { Accept: "application/json", ...(init?.headers ?? {}) },
     signal: init?.signal,
   });
+  if (response.status === 401 && !path.startsWith("/api/v1/auth/")) {
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+  }
   if (!response.ok) {
     let payload: { error?: { code?: string; message?: string; request_id?: string } } = {};
     try {
@@ -154,7 +170,31 @@ async function request<T>(path: string, init?: RequestInit & { signal?: AbortSig
   return (await response.text()) as T;
 }
 
+export type AuthConfig = { auth_required: boolean; allow_registration: boolean };
+export type SessionUser = { email: string; auth_required: boolean };
+
 export const api = {
+  authConfig: (signal?: AbortSignal) => request<AuthConfig>("/api/v1/auth/config", { signal }),
+  me: (signal?: AbortSignal) => request<SessionUser>("/api/v1/auth/me", { signal }),
+  login: (email: string, password: string) =>
+    request<SessionUser>("/api/v1/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    }),
+  register: (email: string, password: string) =>
+    request<SessionUser>("/api/v1/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    }),
+  logout: () => request<string>("/api/v1/auth/logout", { method: "POST" }),
+  deleteAccount: (password: string) =>
+    request<string>("/api/v1/auth/me", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+    }),
   summary: (signal?: AbortSignal) => request<Summary>("/api/v1/summary", { signal }),
   exceptions: (query: string, signal?: AbortSignal) =>
     request<Page<ExceptionItem>>(`/api/v1/exceptions?${query}`, { signal }),
@@ -197,7 +237,12 @@ export const api = {
     return payload as { job_id: string };
   },
   job: (id: string) =>
-    request<{ status: string; progress: number; files: { filename: string; connector: string | null; rows_imported: number; rows_skipped: number }[] }>(
+    request<{
+      status: string;
+      progress: number;
+      error: string | null;
+      files: { filename: string; connector: string | null; rows_imported: number; rows_skipped: number }[];
+    }>(
       `/api/v1/imports/${id}`,
     ),
   suggest: (headers: string[], sample_rows: Record<string, string>[]) =>

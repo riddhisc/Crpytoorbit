@@ -1,7 +1,9 @@
 import { NavLink, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useUi } from "@/stores/ui";
+import { loadSampleData } from "@/lib/sample";
+import { useSession } from "@/lib/session";
 import { Toasts } from "@/components/ui/Toast";
 import { Kbd } from "@/components/ui/FileDropzone";
 import { CommandPalette } from "@/features/command/CommandPalette";
@@ -27,6 +29,18 @@ export function AppShell({ children, title }: { children: React.ReactNode; title
   const help = useUi((state) => state.help);
   const summary = useQuery({ queryKey: ["summary"], queryFn: ({ signal }) => api.summary(signal) });
   const navigate = useNavigate();
+  const session = useSession();
+  const queryClient = useQueryClient();
+
+  async function signOut() {
+    try {
+      await api.logout();
+    } finally {
+      // Clear everything cached so the next person on this browser never sees this account's data.
+      queryClient.clear();
+      navigate("/login", { replace: true });
+    }
+  }
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -75,7 +89,7 @@ export function AppShell({ children, title }: { children: React.ReactNode; title
             <h1 className="text-lg">{title}</h1>
             <div className="ml-auto flex flex-wrap items-center gap-2">
               {summary.data?.total_tx === 0 ? (
-                <button className="min-h-11 rounded-md bg-accent px-3 text-sm text-accent-ink" onClick={() => void api.loadDemo().then(() => navigate("/exceptions"))}>
+                <button className="min-h-11 rounded-md bg-accent px-3 text-sm text-accent-ink" onClick={() => void loadSampleData().then((ok) => { if (ok) navigate("/exceptions"); })}>
                   Load sample data
                 </button>
               ) : null}
@@ -85,10 +99,18 @@ export function AppShell({ children, title }: { children: React.ReactNode; title
               <span className="rounded-md border border-line px-2 py-1 text-xs" title="Crypto Orbit never asks for private keys or exchange API secrets.">
                 Public addresses & CSV only
               </span>
+              {session.data?.auth_required ? (
+                <>
+                  <span className="max-w-[12rem] truncate text-xs text-muted" title={session.data.email}>{session.data.email}</span>
+                  <button className="min-h-11 rounded-md border border-line px-3 text-sm" onClick={() => void signOut()}>
+                    Sign out
+                  </button>
+                </>
+              ) : null}
             </div>
           </header>
           {summary.data?.demo_mode ? (
-            <p className="border-b border-line bg-raised px-4 py-2 text-xs text-muted">Demo mode is on. Write endpoints do not require an API key. Reset is enabled.</p>
+            <p className="border-b border-line bg-raised px-4 py-2 text-xs text-muted">Sample data and reset are enabled for your own data.</p>
           ) : null}
           <main id="main" className="p-4">
             {children}

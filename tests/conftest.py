@@ -12,6 +12,10 @@ os.environ["DATABASE_URL"] = f"sqlite:///{_DB.as_posix()}"
 os.environ["DEMO_MODE"] = "true"
 os.environ["PRICES_ONLINE"] = "false"
 os.environ["API_KEY"] = "test-key"
+# The bundled tests run as the single local user. Sign-in is covered in tests/test_auth.py.
+os.environ["AUTH_REQUIRED"] = "false"
+os.environ["COOKIE_SECURE"] = "false"
+os.environ["AUTH_RATE_LIMIT"] = "1000/minute"
 os.environ["ETHERSCAN_API_KEY"] = ""
 os.environ["ANTHROPIC_API_KEY"] = ""
 
@@ -28,6 +32,9 @@ def _fresh_settings() -> Iterator[None]:
     os.environ["DEMO_MODE"] = "true"
     os.environ["PRICES_ONLINE"] = "false"
     os.environ["API_KEY"] = "test-key"
+    os.environ["AUTH_REQUIRED"] = "false"
+    os.environ["COOKIE_SECURE"] = "false"
+    os.environ["AUTH_RATE_LIMIT"] = "1000/minute"
     get_settings.cache_clear()
 
 

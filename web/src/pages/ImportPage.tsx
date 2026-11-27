@@ -7,6 +7,20 @@ import { ErrorState } from "@/components/ui/Card";
 
 const FIELDS = ["ts", "asset", "side", "qty", "price", "fee", "fee_asset", "tx_hash"];
 
+/**
+ * Imports run in the background after the upload returns, so one status read right away would
+ * usually see an empty, unfinished job. Poll until it is done or has failed.
+ */
+async function waitForJob(jobId: string) {
+  for (let attempt = 0; attempt < 90; attempt += 1) {
+    const job = await api.job(jobId);
+    if (job.status === "done") return job;
+    if (job.status === "failed") throw new Error(job.error || "The import failed.");
+    await new Promise((resolve) => window.setTimeout(resolve, 1000));
+  }
+  throw new Error("The import is taking longer than expected. Refresh in a moment to see the result.");
+}
+
 export function ImportPage() {
   const issues = useQuery({ queryKey: ["issues"], queryFn: ({ signal }) => api.issues(signal) });
   const client = useQueryClient();
@@ -22,8 +36,8 @@ export function ImportPage() {
     setStatus("uploading");
     try {
       const job = await api.upload(files);
-      setStatus("parsing");
-      const done = await api.job(job.job_id);
+      setStatus("parsing…");
+      const done = await waitForJob(job.job_id);
       setStatus(`done · ${done.files.map((file) => `${file.filename}: ${file.connector ?? "unknown"} (${file.rows_imported} rows)`).join(", ")}`);
       await client.invalidateQueries();
     } catch (err) {
@@ -47,6 +61,7 @@ export function ImportPage() {
         setMapping(next);
         setStatus("Map columns — no connector recognized this file.");
       } else {
+        setStatus("");
         setError(err instanceof Error ? err.message : "Upload failed");
       }
     }

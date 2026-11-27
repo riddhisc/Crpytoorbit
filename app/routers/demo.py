@@ -3,13 +3,13 @@
 from pathlib import Path
 
 from fastapi import APIRouter
-from sqlmodel import SQLModel
 
 from app.deps import Actor, AppSettings, DbSession
 from app.errors import AppError
 from app.models import Job
 from app.schemas import DemoResult, ImportFileStatus
 from app.services.ingest import ingest_files
+from app.tenancy import purge_tenant, require_tenant
 
 router = APIRouter(prefix="/api/v1", tags=["demo"])
 SAMPLE_DIR = Path(__file__).resolve().parents[2] / "sample-data"
@@ -41,11 +41,10 @@ def load_demo(session: DbSession, _actor: Actor) -> DemoResult:
     )
 
 
-@router.post("/reset", summary="Erase desk data (demo mode only)")
+@router.post("/reset", summary="Erase your desk data (demo mode only)")
 def reset_desk(session: DbSession, settings: AppSettings, _actor: Actor) -> dict[str, str]:
     if not settings.demo_mode:
         raise AppError(403, "DEMO_DISABLED", "Reset is available only when DEMO_MODE is true.")
-    for table in reversed(SQLModel.metadata.sorted_tables):
-        session.execute(table.delete())
+    purge_tenant(session, require_tenant(session))
     session.commit()
     return {"status": "reset"}

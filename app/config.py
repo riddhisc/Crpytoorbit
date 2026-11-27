@@ -14,8 +14,19 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     app_name: str = "Crypto Orbit Reconciliation Desk"
+    # Allows the "reset my data" endpoint. Sample loading is always available to signed-in users.
     demo_mode: bool = True
+    # Kept for older deployments. Browser sign-in has replaced the shared API key.
     api_key: str = ""
+    # True: every data route needs a signed-in user and each user sees only their own rows.
+    # False: single-user mode for local use, the CLI, and the bundled tests. Never use on a public host.
+    auth_required: bool = True
+    allow_registration: bool = True
+    # Send the session cookie over HTTPS only. Turn off only for plain-http local development.
+    cookie_secure: bool = True
+    session_days: int = 14
+    # Per visitor address. Applies to sign-up and sign-in.
+    auth_rate_limit: str = "10/minute"
     database_url: str = "sqlite:///./data/orbit.db"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     prices_online: bool = False
@@ -50,6 +61,16 @@ class Settings(BaseSettings):
             "USDT": "tether",
         }
     )
+
+    @property
+    def sqlalchemy_url(self) -> str:
+        """The URL SQLAlchemy should use. Hosts hand out postgres:// or postgresql://, which would
+        select the old psycopg2 driver; this app ships psycopg 3."""
+        url = self.database_url
+        for prefix in ("postgres://", "postgresql://"):
+            if url.startswith(prefix):
+                return "postgresql+psycopg://" + url[len(prefix) :]
+        return url
 
     @property
     def cors_origin_list(self) -> list[str]:

@@ -34,6 +34,7 @@ from app.services.ingest import content_hash, ingest_files, preflight
 from app.services.jobs import start_job
 from app.services.mapping import suggest_mapping, suggest_with_llm
 from app.services.read import list_issues
+from app.tenancy import get_owned, require_tenant
 
 router = APIRouter(prefix="/api/v1", tags=["imports"])
 _ALLOWED_EXT = {".csv", ".json", ".txt"}
@@ -95,15 +96,15 @@ async def create_import(
         session, "import", [content_hash(item[1]) for item in payloads], idempotency_key
     )
     if not replayed:
-        background.add_task(_run_import, job.id, payloads)
+        background.add_task(_run_import, job.id, payloads, require_tenant(session))
     return JobCreated(job_id=job.id)
 
 
-def _run_import(job_id: str, files: list[tuple[str, bytes]]) -> None:
+def _run_import(job_id: str, files: list[tuple[str, bytes]], user_id: str) -> None:
     from app.db import session_scope
 
-    with session_scope() as session:
-        job = session.get(Job, job_id)
+    with session_scope(user_id) as session:
+        job = get_owned(session, Job, job_id)
         if job is None:
             return
         try:
@@ -118,7 +119,7 @@ def _run_import(job_id: str, files: list[tuple[str, bytes]]) -> None:
 
 @router.get("/imports/{job_id}", response_model=JobStatus, summary="Poll an import job")
 def get_import(job_id: str, session: DbSession) -> JobStatus:
-    job = session.get(Job, job_id)
+    job = get_owned(session, Job, job_id)
     if job is None:
         raise AppError(404, "NOT_FOUND", "Import job not found.")
     files = job.result.get("files", []) if isinstance(job.result, dict) else []

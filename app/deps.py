@@ -1,45 +1,48 @@
-"""FastAPI dependencies: database session, settings, and writer auth."""
+"""FastAPI dependencies: database sessions that belong to a user, settings, and the audit actor."""
 
-import hashlib
-import hmac
 from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import Depends, Request
 from sqlmodel import Session
 
+from app.auth import authenticate_request
 from app.config import Settings, get_settings
-from app.db import get_session
-from app.errors import AppError
+from app.db import get_engine, get_session
+from app.tenancy import ACTOR_KEY, LOCAL_USER_ID, TENANT_KEY
 
 
 def settings_dep() -> Settings:
     return get_settings()
 
 
-def db_session() -> Iterator[Session]:
+def db_session(
+    request: Request, settings: Annotated[Settings, Depends(settings_dep)]
+) -> Iterator[Session]:
+    """A session limited to the signed-in user's rows.
+
+    With AUTH_REQUIRED=false there is exactly one local user and no sign-in, for local use and tests.
+    """
+    with Session(get_engine()) as session:
+        if settings.auth_required:
+            user = authenticate_request(session, request, settings)
+            session.info[TENANT_KEY] = user.id
+            session.info[ACTOR_KEY] = user.email
+        else:
+            session.info[TENANT_KEY] = LOCAL_USER_ID
+            session.info[ACTOR_KEY] = "demo-user"
+        yield session
+
+
+def system_session_dep() -> Iterator[Session]:
     yield from get_session()
 
 
-def _digest_equal(left: str, right: str) -> bool:
-    return hmac.compare_digest(
-        hashlib.sha256(left.encode()).digest(),
-        hashlib.sha256(right.encode()).digest(),
-    )
-
-
-def require_writer(
-    request: Request,
-    settings: Annotated[Settings, Depends(settings_dep)],
-) -> str:
-    if settings.demo_mode:
-        return "demo-user"
-    supplied = request.headers.get("X-API-Key", "")
-    if not settings.api_key or not _digest_equal(supplied, settings.api_key):
-        raise AppError(401, "UNAUTHORIZED", "Write endpoints require a valid X-API-Key header.")
-    return "api-key"
+def actor_dep(session: Annotated[Session, Depends(db_session)]) -> str:
+    return str(session.info.get(ACTOR_KEY, "demo-user"))
 
 
 DbSession = Annotated[Session, Depends(db_session)]
+SystemSession = Annotated[Session, Depends(system_session_dep)]
 AppSettings = Annotated[Settings, Depends(settings_dep)]
-Actor = Annotated[str, Depends(require_writer)]
+Actor = Annotated[str, Depends(actor_dep)]

@@ -27,6 +27,9 @@ def test_error_contract_and_filters(client: TestClient) -> None:
     tax = client.get("/api/v1/tax").json()
     assert "ESTIMATE" in tax["disclaimer"]
     assert tax["tax_rate_pct"] == "30"
+    assert isinstance(tax["by_financial_year"], list)
+    for row in tax["by_financial_year"]:
+        assert row["financial_year"].startswith("FY ")
     ready = client.get("/ready")
     assert ready.status_code == 200
     metrics = client.get("/metrics")
@@ -146,15 +149,13 @@ async def test_llm_mapping_skipped_without_key() -> None:
     assert await suggest_with_llm(["Date"], [], get_settings()) is None
 
 
-def test_auth_required_when_demo_off(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_reset_is_disabled_when_demo_mode_is_off(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv("DEMO_MODE", "false")
-    monkeypatch.setenv("API_KEY", "secret-key")
     get_settings.cache_clear()
-    denied = client.post("/api/v1/reset")
-    assert denied.status_code == 401
-    assert denied.json()["error"]["code"] == "UNAUTHORIZED"
-    allowed = client.post("/api/v1/demo/load", headers={"X-API-Key": "secret-key"})
-    assert allowed.status_code == 200
+    assert client.post("/api/v1/reset").status_code == 403
+    assert client.post("/api/v1/demo/load").status_code == 200
 
 
 def test_webhook_signature_ssrf_and_retry(

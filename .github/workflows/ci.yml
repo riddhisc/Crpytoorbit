@@ -26,6 +26,8 @@ jobs:
           --health-retries 5
     env:
       DEMO_MODE: "true"
+      AUTH_REQUIRED: "false"
+      COOKIE_SECURE: "false"
       PRICES_ONLINE: "false"
       DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgresql+psycopg://orbit:orbit@localhost:5432/orbit' || 'sqlite:///./data/ci.db' }}
     steps:

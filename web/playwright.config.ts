@@ -4,6 +4,9 @@ const apiEnv = {
   ...process.env,
   DATABASE_URL: "sqlite:///./data/e2e.db",
   DEMO_MODE: "true",
+  // The end-to-end tests drive the single-user desk. Sign-in is covered by the API tests.
+  AUTH_REQUIRED: "false",
+  COOKIE_SECURE: "false",
   PRICES_ONLINE: "false",
 };
 

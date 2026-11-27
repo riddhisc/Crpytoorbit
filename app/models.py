@@ -21,6 +21,7 @@ def new_id() -> str:
 class ImportBatch(SQLModel, table=True):
     __tablename__ = "import_batch"
     id: str = Field(default_factory=new_id, primary_key=True)
+    user_id: str = Field(default="", index=True)
     job_id: str = Field(index=True)
     filename: str
     content_sha256: str = Field(index=True)
@@ -39,6 +40,7 @@ class CanonicalTx(SQLModel, table=True):
         Index("ix_canonical_tx_hash", "tx_hash"),
     )
     id: str = Field(default_factory=new_id, primary_key=True)
+    user_id: str = Field(default="", index=True)
     source: str = Field(index=True)
     source_row: int
     import_id: str = Field(foreign_key="import_batch.id", index=True)
@@ -60,6 +62,7 @@ class CanonicalTx(SQLModel, table=True):
 class ImportIssue(SQLModel, table=True):
     __tablename__ = "import_issue"
     id: str = Field(default_factory=new_id, primary_key=True)
+    user_id: str = Field(default="", index=True)
     import_id: str = Field(foreign_key="import_batch.id", index=True)
     source: str
     row_number: int
@@ -70,8 +73,12 @@ class ImportIssue(SQLModel, table=True):
 
 class ExceptionRecord(SQLModel, table=True):
     __tablename__ = "exception_record"
-    __table_args__ = (Index("ix_exception_fingerprint", "fingerprint", unique=True),)
+    # Unique per user, so two people with identical trades each keep their own exceptions.
+    __table_args__ = (
+        Index("ix_exception_user_fingerprint", "user_id", "fingerprint", unique=True),
+    )
     id: str = Field(default_factory=new_id, primary_key=True)
+    user_id: str = Field(default="", index=True)
     type: str = Field(index=True)
     severity: str = Field(index=True)
     asset: str | None = None
@@ -94,6 +101,7 @@ class ExceptionRecord(SQLModel, table=True):
 class ExceptionRelatedTx(SQLModel, table=True):
     __tablename__ = "exception_related_tx"
     id: str = Field(default_factory=new_id, primary_key=True)
+    user_id: str = Field(default="", index=True)
     exception_id: str = Field(foreign_key="exception_record.id", index=True)
     tx_id: str = Field(foreign_key="canonical_tx.id", index=True)
 
@@ -101,6 +109,7 @@ class ExceptionRelatedTx(SQLModel, table=True):
 class MatchedTransfer(SQLModel, table=True):
     __tablename__ = "matched_transfer"
     id: str = Field(default_factory=new_id, primary_key=True)
+    user_id: str = Field(default="", index=True)
     out_tx_id: str = Field(foreign_key="canonical_tx.id", index=True)
     in_tx_id: str = Field(foreign_key="canonical_tx.id", index=True)
     asset: str
@@ -122,6 +131,7 @@ class PriceCache(SQLModel, table=True):
 class ResolutionEvent(SQLModel, table=True):
     __tablename__ = "resolution_event"
     id: str = Field(default_factory=new_id, primary_key=True)
+    user_id: str = Field(default="", index=True)
     exception_id: str = Field(foreign_key="exception_record.id", index=True)
     from_status: str | None = None
     to_status: str
@@ -132,9 +142,13 @@ class ResolutionEvent(SQLModel, table=True):
 
 class ConnectorProfile(SQLModel, table=True):
     __tablename__ = "connector_profile"
+    __table_args__ = (
+        Index("ix_connector_user_signature", "user_id", "header_signature", unique=True),
+    )
     id: str = Field(default_factory=new_id, primary_key=True)
+    user_id: str = Field(default="", index=True)
     name: str
-    header_signature: str = Field(index=True, unique=True)
+    header_signature: str = Field(index=True)
     mapping: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
     created_at: datetime = Field(default_factory=utcnow)
 
@@ -142,6 +156,7 @@ class ConnectorProfile(SQLModel, table=True):
 class WebhookConfig(SQLModel, table=True):
     __tablename__ = "webhook_config"
     id: str = Field(default_factory=new_id, primary_key=True)
+    user_id: str = Field(default="", index=True)
     url: str = ""
     secret: str = ""
     enabled: bool = False
@@ -151,6 +166,7 @@ class WebhookConfig(SQLModel, table=True):
 class WebhookDelivery(SQLModel, table=True):
     __tablename__ = "webhook_delivery"
     id: str = Field(default_factory=new_id, primary_key=True)
+    user_id: str = Field(default="", index=True)
     exception_id: str | None = Field(default=None, index=True)
     url: str
     payload: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
@@ -164,6 +180,7 @@ class WebhookDelivery(SQLModel, table=True):
 class Job(SQLModel, table=True):
     __tablename__ = "job"
     id: str = Field(default_factory=new_id, primary_key=True)
+    user_id: str = Field(default="", index=True)
     kind: str
     status: str = "queued"
     progress: int = 0
@@ -178,6 +195,28 @@ class Job(SQLModel, table=True):
 class IdempotencyKey(SQLModel, table=True):
     __tablename__ = "idempotency_key"
     key: str = Field(primary_key=True)
+    user_id: str = Field(default="", index=True)
     request_hash: str
     job_id: str
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class User(SQLModel, table=True):
+    """A person who can sign in. The table is not named "user": that is reserved in Postgres."""
+
+    __tablename__ = "app_user"
+    id: str = Field(default_factory=new_id, primary_key=True)
+    email: str = Field(index=True, unique=True)
+    password_hash: str
+    is_active: bool = True
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class AuthSession(SQLModel, table=True):
+    """A sign-in. Only a hash of the cookie token is stored, so a leaked database cannot be replayed."""
+
+    __tablename__ = "auth_session"
+    token_hash: str = Field(primary_key=True)
+    user_id: str = Field(index=True)
+    created_at: datetime = Field(default_factory=utcnow)
+    expires_at: datetime

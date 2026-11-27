@@ -1,14 +1,36 @@
+# Blueprint for Render. One web service plus an external or Render Postgres database.
+#
+# DATABASE_URL is deliberately not stored here. Create a Postgres database (Render, Neon, Supabase,
+# or any other) and paste its connection string into the service's environment settings. Without it
+# the app falls back to a file inside the container, which is erased on every deploy, so accounts
+# and data would not survive.
 services:
   - type: web
     name: crypto-orbit
     runtime: docker
     plan: free
+    # Render restarts the service when /health stops answering.
+    healthCheckPath: /health
     envVars:
+      - key: DATABASE_URL
+        sync: false
+      # Real accounts: every data route needs sign-in and each user sees only their own rows.
+      - key: AUTH_REQUIRED
+        value: "true"
+      # Session cookie is sent over HTTPS only. Render serves the site over HTTPS.
+      - key: COOKIE_SECURE
+        value: "true"
+      # Set to "false" once your own account exists to stop strangers from signing up.
+      - key: ALLOW_REGISTRATION
+        value: "true"
+      # Lets signed-in users load sample data and reset their own data. It never touches other users.
       - key: DEMO_MODE
         value: "true"
       - key: PRICES_ONLINE
         value: "false"
-      - key: DATABASE_URL
-        value: sqlite:///./data/orbit.db
       - key: PYTHON_VERSION
         value: "3.11"
+      # Render terminates TLS in front of the container. Trusting its forwarded headers lets the
+      # rate limiter see each visitor's own address instead of one shared proxy address.
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"

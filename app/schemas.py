@@ -179,9 +179,20 @@ class TaxAsset(APIModel):
     sales: list[SaleOut]
 
 
+class TaxFinancialYear(APIModel):
+    financial_year: str
+    sales_count: int
+    proceeds_inr: Money
+    realized_gain_inr: Money
+    taxable_gain_inr: Money
+    estimated_tax_inr: Money
+    tds_inr: Money
+
+
 class TaxResponse(APIModel):
     assets: list[TaxAsset]
     totals: TaxAsset
+    by_financial_year: list[TaxFinancialYear] = Field(default_factory=list)
     tax_rate_pct: Money
     tds_rate_pct: Money
     fees_as_cost: bool

@@ -21,6 +21,7 @@ dependencies = [
     "structlog>=24.4",
     "slowapi>=0.1.9",
     "python-multipart>=0.0.12",
+    "psycopg[binary]>=3.2",
 ]
 
 [project.optional-dependencies]
