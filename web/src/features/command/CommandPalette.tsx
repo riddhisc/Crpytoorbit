@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useUi } from "@/stores/ui";
-import { api } from "@/api/client";
+import { loadSampleData } from "@/lib/sample";
 import { useQueryClient } from "@tanstack/react-query";
 
 const actions = [
@@ -40,7 +40,7 @@ export function CommandPalette() {
                   if (action.id === "export") {
                     window.location.href = action.to;
                   } else if (action.id === "sample") {
-                    void api.loadDemo().then(() => client.invalidateQueries());
+                    void loadSampleData().then((ok) => { if (ok) void client.invalidateQueries(); });
                   } else {
                     navigate(action.to);
                   }
@@ -55,9 +55,11 @@ export function CommandPalette() {
             <button
               className="min-h-11 w-full rounded-md px-2 text-left text-sm"
               onClick={() => {
-                void api.loadDemo().then(() => {
-                  void client.invalidateQueries();
-                  navigate("/exceptions");
+                void loadSampleData().then((ok) => {
+                  if (ok) {
+                    void client.invalidateQueries();
+                    navigate("/exceptions");
+                  }
                   setOpen(false);
                 });
               }}

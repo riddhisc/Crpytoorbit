@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { api, copyDiagnostics } from "@/api/client";
+import { loadSampleData } from "@/lib/sample";
 import { AppShell } from "@/components/shell/AppShell";
 import { ErrorState, Skeleton, StatCard } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -23,10 +24,19 @@ export function OverviewPage() {
   const [list, setList] = useState(false);
   const [tour, setTour] = useState(() => localStorage.getItem("orbit-tour") !== "done");
 
+  const [loadingSample, setLoadingSample] = useState(false);
+
   async function loadSample() {
-    await api.loadDemo();
-    await client.invalidateQueries();
-    setTour(true);
+    if (loadingSample) return;
+    setLoadingSample(true);
+    try {
+      if (await loadSampleData()) {
+        await client.invalidateQueries();
+        setTour(true);
+      }
+    } finally {
+      setLoadingSample(false);
+    }
   }
 
   return (
@@ -39,7 +49,9 @@ export function OverviewPage() {
           <h2 className="mt-4 text-2xl">Reconcile your crypto records in minutes</h2>
           <p className="mt-2 text-muted">Upload WazirX and Binance exports plus a wallet JSON. We normalize them, match transfers, and list every exception that needs you.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Button onClick={() => void loadSample()}>Try with sample data</Button>
+            <Button onClick={() => void loadSample()} disabled={loadingSample} aria-busy={loadingSample}>
+              {loadingSample ? "Loading sample data…" : "Try with sample data"}
+            </Button>
             <Button variant="ghost" onClick={() => navigate("/import")}>Import your files</Button>
           </div>
           <ol className="mt-8 grid gap-3 text-left md:grid-cols-3">

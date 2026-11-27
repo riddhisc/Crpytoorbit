@@ -2856,6 +2856,49 @@
         ],
         "title": "TaxAsset"
       },
+      "TaxFinancialYear": {
+        "properties": {
+          "financial_year": {
+            "type": "string",
+            "title": "Financial Year"
+          },
+          "sales_count": {
+            "type": "integer",
+            "title": "Sales Count"
+          },
+          "proceeds_inr": {
+            "type": "string",
+            "title": "Proceeds Inr"
+          },
+          "realized_gain_inr": {
+            "type": "string",
+            "title": "Realized Gain Inr"
+          },
+          "taxable_gain_inr": {
+            "type": "string",
+            "title": "Taxable Gain Inr"
+          },
+          "estimated_tax_inr": {
+            "type": "string",
+            "title": "Estimated Tax Inr"
+          },
+          "tds_inr": {
+            "type": "string",
+            "title": "Tds Inr"
+          }
+        },
+        "type": "object",
+        "required": [
+          "financial_year",
+          "sales_count",
+          "proceeds_inr",
+          "realized_gain_inr",
+          "taxable_gain_inr",
+          "estimated_tax_inr",
+          "tds_inr"
+        ],
+        "title": "TaxFinancialYear"
+      },
       "TaxResponse": {
         "properties": {
           "assets": {
@@ -2867,6 +2910,13 @@
           },
           "totals": {
             "$ref": "#/components/schemas/TaxAsset"
+          },
+          "by_financial_year": {
+            "items": {
+              "$ref": "#/components/schemas/TaxFinancialYear"
+            },
+            "type": "array",
+            "title": "By Financial Year"
           },
           "tax_rate_pct": {
             "type": "string",

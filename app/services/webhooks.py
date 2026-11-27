@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import ipaddress
+import secrets
 import socket
 import time
 from typing import Any
@@ -16,6 +17,7 @@ from sqlmodel import Session, select
 from app.errors import AppError
 from app.logging import get_logger
 from app.models import ExceptionRecord, WebhookConfig, WebhookDelivery, utcnow
+from app.tenancy import get_owned
 
 logger = get_logger("webhooks")
 
@@ -57,7 +59,7 @@ def verify_signature(secret: str, body: bytes, header: str) -> bool:
 
 
 def dispatch_new_high(session: Session, exceptions: list[ExceptionRecord]) -> None:
-    config = session.get(WebhookConfig, _config_id(session))
+    config = get_owned(session, WebhookConfig, _config_id(session))
     if config is None or not config.enabled or not config.url:
         return
     for exc in exceptions:
@@ -184,10 +186,18 @@ def get_or_create_config(session: Session) -> WebhookConfig:
     row = session.exec(select(WebhookConfig)).first()
     if row is None:
         settings = get_settings()
+        # With real accounts, an operator-wide default URL would send every user's alerts to one
+        # endpoint. Env defaults apply only in single-user mode.
+        default_url = "" if settings.auth_required else settings.webhook_url
         row = WebhookConfig(
-            url=settings.webhook_url,
-            secret=settings.webhook_secret or "orbit-demo",
-            enabled=bool(settings.webhook_url),
+            url=default_url,
+            # A shared default secret would let any user forge another user's signatures.
+            secret=(
+                secrets.token_urlsafe(24)
+                if settings.auth_required
+                else settings.webhook_secret or "orbit-demo"
+            ),
+            enabled=bool(default_url),
         )
         session.add(row)
         session.commit()

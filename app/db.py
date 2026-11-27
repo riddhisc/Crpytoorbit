@@ -7,6 +7,7 @@ from sqlalchemy.engine import Engine
 from sqlmodel import Session, create_engine
 
 from app.config import get_settings
+from app.tenancy import ACTOR_KEY, LOCAL_USER_ID, TENANT_KEY
 
 _engine: Engine | None = None
 
@@ -20,7 +21,8 @@ def _prepare_url(url: str) -> str:
 def get_engine() -> Engine:
     global _engine
     if _engine is None:
-        url = _prepare_url(get_settings().database_url)
+        _prepare_url(get_settings().database_url)
+        url = get_settings().sqlalchemy_url
         connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
         _engine = create_engine(url, connect_args=connect_args, pool_pre_ping=True)
     return _engine
@@ -34,12 +36,23 @@ def reset_engine() -> None:
 
 
 def get_session() -> Iterator[Session]:
+    """An unscoped session. Only for health checks and sign-in, never for a person's data."""
     with Session(get_engine()) as session:
         yield session
 
 
-def session_scope() -> Session:
+def system_session() -> Session:
+    """An unscoped session for code that spans users, such as sign-in lookups."""
     return Session(get_engine())
+
+
+def session_scope(user_id: str = LOCAL_USER_ID) -> Session:
+    """A session limited to one user's rows. The default is the single local user, which is what
+    the command line and single-user mode use."""
+    session = Session(get_engine())
+    session.info[TENANT_KEY] = user_id
+    session.info[ACTOR_KEY] = "demo-user" if user_id == LOCAL_USER_ID else user_id
+    return session
 
 
 def run_migrations() -> None:

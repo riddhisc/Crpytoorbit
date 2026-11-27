@@ -4,6 +4,7 @@ from sqlmodel import Session, select
 
 from app.errors import AppError
 from app.models import CanonicalTx, ExceptionRecord, ExceptionRelatedTx, ResolutionEvent, utcnow
+from app.tenancy import get_owned
 
 ALLOWED = {"open", "resolved", "ignored"}
 
@@ -43,7 +44,7 @@ def _sync_duplicate_flag(session: Session, exc: ExceptionRecord, status: str) ->
     links = session.exec(
         select(ExceptionRelatedTx).where(ExceptionRelatedTx.exception_id == exc.id)
     ).all()
-    txs = [session.get(CanonicalTx, link.tx_id) for link in links]
+    txs = [get_owned(session, CanonicalTx, link.tx_id) for link in links]
     present = [tx for tx in txs if tx is not None]
     if len(present) < 2:
         return

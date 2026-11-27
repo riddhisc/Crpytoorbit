@@ -6,6 +6,7 @@ from sqlmodel import Session
 
 from app.errors import AppError
 from app.models import IdempotencyKey, Job
+from app.tenancy import get_owned, tenant_id
 
 
 def request_fingerprint(file_hashes: list[str]) -> str:
@@ -19,8 +20,11 @@ def start_job(
     idempotency_key: str | None,
 ) -> tuple[Job, bool]:
     digest = request_fingerprint(file_hashes)
-    if idempotency_key:
-        existing = session.get(IdempotencyKey, idempotency_key)
+    # The key column is the whole primary key, so prefix it with the owner. Two users may then
+    # send the same Idempotency-Key without colliding or seeing each other's jobs.
+    stored_key = f"{tenant_id(session) or ''}:{idempotency_key}" if idempotency_key else None
+    if stored_key:
+        existing = get_owned(session, IdempotencyKey, stored_key)
         if existing is not None:
             if existing.request_hash != digest:
                 raise AppError(
@@ -28,7 +32,7 @@ def start_job(
                     "CONFLICT",
                     "This Idempotency-Key was already used with a different payload.",
                 )
-            job = session.get(Job, existing.job_id)
+            job = get_owned(session, Job, existing.job_id)
             if job is None:
                 raise AppError(409, "CONFLICT", "Idempotency record has no job.")
             return job, True
@@ -36,7 +40,7 @@ def start_job(
     session.add(job)
     session.commit()
     session.refresh(job)
-    if idempotency_key:
-        session.add(IdempotencyKey(key=idempotency_key, request_hash=digest, job_id=job.id))
+    if stored_key:
+        session.add(IdempotencyKey(key=stored_key, request_hash=digest, job_id=job.id))
         session.commit()
     return job, False

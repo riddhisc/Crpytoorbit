@@ -5,6 +5,9 @@ services:
       - "8000:8000"
     environment:
       DEMO_MODE: "true"
+      # Local single-user mode: no sign-in. Do not expose this container to the internet.
+      AUTH_REQUIRED: "false"
+      COOKIE_SECURE: "false"
       DATABASE_URL: sqlite:///./data/orbit.db
       PRICES_ONLINE: "false"
       CORS_ORIGINS: http://localhost:8000,http://127.0.0.1:8000

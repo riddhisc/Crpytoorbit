@@ -1,0 +1,217 @@
+"""Sign-in, sessions, and the guarantee that one user never sees another user's data."""
+
+import uuid
+from collections.abc import Iterator
+
+import pytest
+from app.config import get_settings
+from app.db import system_session
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+
+PASSWORD = "correct horse battery"
+
+
+@pytest.fixture
+def auth_on(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setenv("AUTH_REQUIRED", "true")
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    monkeypatch.setenv("ALLOW_REGISTRATION", "true")
+    get_settings.cache_clear()
+    yield
+
+
+def _browser(client: TestClient) -> TestClient:
+    """A separate browser with its own cookie jar, sharing the same app and database."""
+    return TestClient(client.app)
+
+
+def _email() -> str:
+    return f"user-{uuid.uuid4().hex[:10]}@example.com"
+
+
+def _sign_up(browser: TestClient, email: str | None = None) -> str:
+    address = email or _email()
+    response = browser.post("/api/v1/auth/register", json={"email": address, "password": PASSWORD})
+    assert response.status_code == 201, response.text
+    return address
+
+
+def test_single_user_mode_needs_no_sign_in(client: TestClient) -> None:
+    me = client.get("/api/v1/auth/me")
+    assert me.status_code == 200
+    assert me.json()["auth_required"] is False
+    assert client.get("/api/v1/summary").status_code == 200
+
+
+def test_data_routes_reject_anonymous_visitors(client: TestClient, auth_on: None) -> None:
+    anonymous = _browser(client)
+    for path in ("/api/v1/summary", "/api/v1/ledger", "/api/v1/exceptions", "/api/v1/tax"):
+        response = anonymous.get(path)
+        assert response.status_code == 401, path
+        assert response.json()["error"]["code"] == "UNAUTHORIZED"
+    assert anonymous.get("/api/v1/auth/me").status_code == 401
+    assert anonymous.get("/health").status_code == 200
+    config = anonymous.get("/api/v1/auth/config").json()
+    assert config == {"auth_required": True, "allow_registration": True}
+
+
+def test_register_login_logout(client: TestClient, auth_on: None) -> None:
+    browser = _browser(client)
+    email = _sign_up(browser)
+    assert browser.get("/api/v1/auth/me").json()["email"] == email
+    assert browser.get("/api/v1/summary").status_code == 200
+
+    assert browser.post("/api/v1/auth/logout").status_code == 204
+    assert browser.get("/api/v1/summary").status_code == 401
+
+    wrong = browser.post(
+        "/api/v1/auth/login", json={"email": email, "password": "not the password"}
+    )
+    unknown = browser.post("/api/v1/auth/login", json={"email": _email(), "password": PASSWORD})
+    assert wrong.status_code == unknown.status_code == 401
+    assert wrong.json()["error"]["message"] == unknown.json()["error"]["message"]
+
+    ok = browser.post("/api/v1/auth/login", json={"email": email.upper(), "password": PASSWORD})
+    assert ok.status_code == 200
+    assert browser.get("/api/v1/summary").status_code == 200
+
+
+def test_session_cookie_is_httponly_and_token_is_stored_hashed(
+    client: TestClient, auth_on: None
+) -> None:
+    browser = _browser(client)
+    response = browser.post("/api/v1/auth/register", json={"email": _email(), "password": PASSWORD})
+    header = response.headers["set-cookie"].lower()
+    assert "httponly" in header and "samesite=lax" in header
+    token = browser.cookies.get("orbit_session")
+    assert token
+    with system_session() as session:
+        stored = session.execute(text("SELECT token_hash FROM auth_session")).scalars().all()
+    assert token not in stored
+    assert all(len(value) == 64 for value in stored)
+
+
+def test_credential_rules(client: TestClient, auth_on: None) -> None:
+    browser = _browser(client)
+    short = browser.post("/api/v1/auth/register", json={"email": _email(), "password": "short"})
+    assert short.status_code == 422
+    bad_email = browser.post("/api/v1/auth/register", json={"email": "nope", "password": PASSWORD})
+    assert bad_email.status_code == 422
+    email = _sign_up(browser)
+    duplicate = _browser(client).post(
+        "/api/v1/auth/register", json={"email": email.upper(), "password": PASSWORD}
+    )
+    assert duplicate.status_code == 409
+
+
+def test_registration_can_be_closed(
+    client: TestClient, auth_on: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ALLOW_REGISTRATION", "false")
+    get_settings.cache_clear()
+    response = _browser(client).post(
+        "/api/v1/auth/register", json={"email": _email(), "password": PASSWORD}
+    )
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "REGISTRATION_CLOSED"
+
+
+def test_cross_site_requests_are_blocked(client: TestClient, auth_on: None) -> None:
+    browser = _browser(client)
+    _sign_up(browser)
+    forged = browser.post("/api/v1/reset", headers={"Origin": "https://evil.example"})
+    assert forged.status_code == 403
+    same_site = browser.post("/api/v1/reset", headers={"Origin": "http://testserver"})
+    assert same_site.status_code == 200
+
+
+def test_users_cannot_see_each_others_data(client: TestClient, auth_on: None) -> None:
+    alice, bob = _browser(client), _browser(client)
+    _sign_up(alice)
+    _sign_up(bob)
+
+    assert alice.post("/api/v1/demo/load").status_code == 200
+    alice_ledger = alice.get("/api/v1/ledger").json()["total"]
+    assert alice_ledger > 0
+
+    # Bob has nothing, on every read path.
+    assert bob.get("/api/v1/ledger").json()["total"] == 0
+    assert bob.get("/api/v1/exceptions").json()["total"] == 0
+    assert bob.get("/api/v1/summary").json()["total_tx"] == 0
+    assert bob.get("/api/v1/tax").json()["assets"] == []
+    assert bob.get("/api/v1/audit-log").json()["total"] == 0
+
+    # Bob cannot reach Alice's records by guessing ids.
+    alice_exception = alice.get("/api/v1/exceptions?page_size=1").json()["items"][0]["id"]
+    assert bob.get(f"/api/v1/exceptions/{alice_exception}").status_code == 404
+    patch = bob.patch(
+        f"/api/v1/exceptions/{alice_exception}", json={"status": "ignored", "resolution_note": "x"}
+    )
+    assert patch.status_code == 404
+    assert alice.get(f"/api/v1/exceptions/{alice_exception}").json()["status"] == "open"
+
+    # Identical data for both users works: fingerprints are unique per user, not globally.
+    assert bob.post("/api/v1/demo/load").status_code == 200
+    assert bob.get("/api/v1/ledger").json()["total"] == alice_ledger
+
+    # Erasing one user's desk leaves the other's alone.
+    assert alice.post("/api/v1/reset").status_code == 200
+    assert alice.get("/api/v1/ledger").json()["total"] == 0
+    assert bob.get("/api/v1/ledger").json()["total"] == alice_ledger
+
+
+def test_jobs_and_idempotency_keys_are_per_user(client: TestClient, auth_on: None) -> None:
+    alice, bob = _browser(client), _browser(client)
+    _sign_up(alice)
+    _sign_up(bob)
+    payload = {
+        "source": "hook",
+        "transactions": [
+            {
+                "timestamp": "2024-07-01T00:00:00Z",
+                "asset": "SOL",
+                "quantity": "0.4",
+                "kind": "TRANSFER_IN",
+                "tx_hash": "0xabc",
+            }
+        ],
+    }
+    headers = {"Idempotency-Key": "shared-key"}
+    first = alice.post("/api/v1/webhooks/transactions", json=payload, headers=headers)
+    second = bob.post("/api/v1/webhooks/transactions", json=payload, headers=headers)
+    assert first.status_code == second.status_code == 202
+    assert first.json()["job_id"] != second.json()["job_id"]
+    assert bob.get(f"/api/v1/imports/{first.json()['job_id']}").status_code == 404
+
+
+def test_deleting_an_account_removes_its_data(client: TestClient, auth_on: None) -> None:
+    browser = _browser(client)
+    email = _sign_up(browser)
+    browser.post("/api/v1/demo/load")
+    with system_session() as session:
+        user_id = session.execute(
+            text("SELECT id FROM app_user WHERE email = :email"), {"email": email}
+        ).scalar_one()
+        before = session.execute(
+            text("SELECT count(*) FROM canonical_tx WHERE user_id = :id"), {"id": user_id}
+        ).scalar_one()
+    assert before > 0
+
+    wrong = browser.request("DELETE", "/api/v1/auth/me", json={"password": "not the password"})
+    assert wrong.status_code == 401
+    assert (
+        browser.request("DELETE", "/api/v1/auth/me", json={"password": PASSWORD}).status_code == 204
+    )
+
+    with system_session() as session:
+        after = session.execute(
+            text("SELECT count(*) FROM canonical_tx WHERE user_id = :id"), {"id": user_id}
+        ).scalar_one()
+        gone = session.execute(
+            text("SELECT count(*) FROM app_user WHERE id = :id"), {"id": user_id}
+        ).scalar_one()
+    assert after == 0 and gone == 0
+    assert browser.get("/api/v1/summary").status_code == 401
+    login = _browser(client).post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
+    assert login.status_code == 401

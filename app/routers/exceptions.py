@@ -19,6 +19,7 @@ from app.schemas import (
 )
 from app.services.read import evidence_for, exception_counts, list_exceptions
 from app.services.resolve import apply_status
+from app.tenancy import get_owned
 
 router = APIRouter(prefix="/api/v1/exceptions", tags=["exceptions"])
 
@@ -72,7 +73,7 @@ def counts(session: DbSession) -> dict[str, int]:
 def bulk(body: BulkUpdate, session: DbSession, actor: Actor) -> list[ExceptionItem]:
     updated: list[ExceptionItem] = []
     for exc_id in body.ids:
-        row = session.get(ExceptionRecord, exc_id)
+        row = get_owned(session, ExceptionRecord, exc_id)
         if row is None:
             raise AppError(404, "NOT_FOUND", f"Exception {exc_id} was not found.")
         updated.append(_item(apply_status(session, row, body.status, body.resolution_note, actor)))
@@ -83,7 +84,7 @@ def bulk(body: BulkUpdate, session: DbSession, actor: Actor) -> list[ExceptionIt
     "/{exception_id}", response_model=ExceptionDetail, summary="Exception evidence and history"
 )
 def detail(exception_id: str, session: DbSession) -> ExceptionDetail:
-    row = session.get(ExceptionRecord, exception_id)
+    row = get_owned(session, ExceptionRecord, exception_id)
     if row is None:
         raise AppError(404, "NOT_FOUND", "Exception not found.")
     history = session.exec(
@@ -108,7 +109,7 @@ def detail(exception_id: str, session: DbSession) -> ExceptionDetail:
 def patch_exception(
     exception_id: str, body: StatusUpdate, session: DbSession, actor: Actor
 ) -> ExceptionItem:
-    row = session.get(ExceptionRecord, exception_id)
+    row = get_owned(session, ExceptionRecord, exception_id)
     if row is None:
         raise AppError(404, "NOT_FOUND", "Exception not found.")
     return _item(apply_status(session, row, body.status, body.resolution_note, actor))

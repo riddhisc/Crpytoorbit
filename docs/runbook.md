@@ -2,11 +2,19 @@
 
 ## Deploy
 
-`docker compose up --build` for a laptop. On Render, apply `render.yaml`. Set `DEMO_MODE=false` and `API_KEY` before anyone else can reach it. Point `DATABASE_URL` at Postgres if the data must survive a restart.
+`docker compose up --build` for a laptop. On Render, apply `render.yaml`. Keep `AUTH_REQUIRED=true` and point `DATABASE_URL` at Postgres so accounts and data survive a restart. Migrations run on startup.
 
-## Rotate the API key
+## Close sign-ups
 
-Change `API_KEY` and restart. Write calls send `X-API-Key`. Compare is a SHA-256 digest compare so length differences do not short-circuit the check.
+Set `ALLOW_REGISTRATION=false` and restart. Existing users can still sign in.
+
+## Sign everyone out
+
+Run `DELETE FROM auth_session;` against the database. Users sign in again; their data is untouched.
+
+## Remove a user
+
+Ask them to use Settings, Delete my account. That erases their data and their login together.
 
 ## Restore demo data
 

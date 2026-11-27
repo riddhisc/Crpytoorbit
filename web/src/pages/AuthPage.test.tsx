@@ -1,0 +1,63 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+import { AuthPage } from "./AuthPage";
+
+const { login, register } = vi.hoisted(() => ({ login: vi.fn(), register: vi.fn() }));
+
+vi.mock("@/api/client", () => ({
+  api: {
+    authConfig: () => Promise.resolve({ auth_required: true, allow_registration: true }),
+    login,
+    register,
+  },
+}));
+
+function renderPage(mode: "login" | "register") {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/login"]}>
+        <Routes>
+          <Route path="/login" element={<AuthPage mode={mode} />} />
+          <Route path="/" element={<p>Desk home</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe("AuthPage", () => {
+  it("signs in and goes to the desk", async () => {
+    login.mockResolvedValue({ email: "a@example.com", auth_required: true });
+    const user = userEvent.setup();
+    renderPage("login");
+    await user.type(screen.getByLabelText("Email"), "a@example.com");
+    await user.type(screen.getByLabelText("Password"), "correct horse battery");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(screen.getByText("Desk home")).toBeInTheDocument());
+    expect(login).toHaveBeenCalledWith("a@example.com", "correct horse battery");
+  });
+
+  it("shows the server's message when sign-in fails", async () => {
+    login.mockRejectedValue(new Error("Incorrect email or password."));
+    const user = userEvent.setup();
+    renderPage("login");
+    await user.type(screen.getByLabelText("Email"), "a@example.com");
+    await user.type(screen.getByLabelText("Password"), "wrong password");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Incorrect email or password.");
+  });
+
+  it("rejects a short password before calling the server", async () => {
+    const user = userEvent.setup();
+    renderPage("register");
+    await user.type(screen.getByLabelText("Email"), "a@example.com");
+    await user.type(screen.getByLabelText("Password"), "short");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("at least 10 characters");
+    expect(register).not.toHaveBeenCalled();
+  });
+});

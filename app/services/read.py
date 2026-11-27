@@ -18,9 +18,11 @@ from app.models import (
 )
 from app.parsing import as_utc, dec_str
 from app.reconcile.fifo import compute_fifo
+from app.reconcile.fy import summarize_by_financial_year
 from app.reconcile.matcher import TransferMatch
 from app.reconcile.prices import get_price_inr_sync
 from app.repositories.analytics import holdings, running_balances
+from app.tenancy import get_owned, owned
 
 
 def _match_notes(session: Session) -> dict[str, tuple[str, str]]:
@@ -45,7 +47,7 @@ def list_ledger(
     page: int,
     page_size: int,
 ) -> tuple[list[dict], int]:
-    query = select(CanonicalTx)
+    query = select(CanonicalTx).where(*owned(session, CanonicalTx))
     if asset:
         query = query.where(CanonicalTx.asset == asset.upper())
     if source:
@@ -113,7 +115,7 @@ def list_exceptions(
     page: int,
     page_size: int,
 ) -> tuple[list[ExceptionRecord], int]:
-    query = select(ExceptionRecord)
+    query = select(ExceptionRecord).where(*owned(session, ExceptionRecord))
     if exc_type:
         types = [part.strip() for part in exc_type.split(",") if part.strip()]
         query = query.where(col(ExceptionRecord.type).in_(types))
@@ -159,7 +161,9 @@ def exception_counts(session: Session) -> dict[str, int]:
 def summary(session: Session) -> dict:
     settings = get_settings()
     total_tx = session.exec(
-        select(func.count()).select_from(CanonicalTx).where(CanonicalTx.excluded == False)  # noqa: E712
+        select(func.count())
+        .select_from(CanonicalTx)
+        .where(CanonicalTx.excluded == False, *owned(session, CanonicalTx))  # noqa: E712
     ).one()
     transfers = session.exec(
         select(func.count())
@@ -167,9 +171,12 @@ def summary(session: Session) -> dict:
         .where(
             CanonicalTx.excluded == False,  # noqa: E712
             col(CanonicalTx.kind).in_(["TRANSFER_IN", "TRANSFER_OUT"]),
+            *owned(session, CanonicalTx),
         )
     ).one()
-    matched_rows = session.exec(select(func.count()).select_from(MatchedTransfer)).one()
+    matched_rows = session.exec(
+        select(func.count()).select_from(MatchedTransfer).where(*owned(session, MatchedTransfer))
+    ).one()
     matched_legs = int(matched_rows) * 2
     matched_pct = Decimal("0")
     if transfers:
@@ -250,9 +257,22 @@ def tax_report(session: Session) -> dict:
         "tds_inr": tds,
         "sales": [_sale_payload(sale) for sale in all_sales],
     }
+    by_year = summarize_by_financial_year(all_sales, settings.tax_rate_pct, settings.tds_rate_pct)
     return {
         "assets": assets,
         "totals": totals,
+        "by_financial_year": [
+            {
+                "financial_year": item.financial_year,
+                "sales_count": item.sales_count,
+                "proceeds_inr": item.proceeds_inr,
+                "realized_gain_inr": item.realized_gain_inr,
+                "taxable_gain_inr": item.taxable_gain_inr,
+                "estimated_tax_inr": item.estimated_tax_inr,
+                "tds_inr": item.tds_inr,
+            }
+            for item in by_year
+        ],
         "tax_rate_pct": settings.tax_rate_pct,
         "tds_rate_pct": settings.tds_rate_pct,
         "fees_as_cost": settings.fees_as_cost,
@@ -310,7 +330,9 @@ def list_issues(session: Session) -> list[dict]:
 
 
 def audit_log(session: Session, page: int, page_size: int) -> tuple[list[dict], int]:
-    total = session.exec(select(func.count()).select_from(ResolutionEvent)).one()
+    total = session.exec(
+        select(func.count()).select_from(ResolutionEvent).where(*owned(session, ResolutionEvent))
+    ).one()
     events = session.exec(
         select(ResolutionEvent)
         .order_by(col(ResolutionEvent.created_at).desc())
@@ -340,7 +362,7 @@ def evidence_for(session: Session, exc: ExceptionRecord) -> list[dict]:
     ).all()
     rows = []
     for link in links:
-        tx = session.get(CanonicalTx, link.tx_id)
+        tx = get_owned(session, CanonicalTx, link.tx_id)
         if tx is None:
             continue
         role = "related"

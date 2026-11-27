@@ -51,6 +51,8 @@ Unmatched transfers, duplicate trades, missing fees, price deviations, and negat
 
 The tax view calculates a FIFO estimate in INR. The result is intentionally labelled **ESTIMATE, not tax advice**. The current model is limited to spot-style records, does not offset losses, and reports TDS as informational. Verify all results with a qualified tax professional.
 
+Results are shown per asset and also grouped by Indian financial year (1 April to 31 March, judged in IST), so each year's figures can be read on their own when filing.
+
 ## Architecture
 
 The project has one FastAPI application and a React/Vite frontend. FastAPI owns ingestion, reconciliation, tax calculations, exports, webhooks, health checks, and the OpenAPI contract. The CLI uses the same service layer as the API.
@@ -206,7 +208,7 @@ See [sample-data/README.md](sample-data/README.md) for the expected scenarios an
 | Summary and ledger | `GET /api/v1/summary`, `GET /api/v1/ledger` |
 | Imports | `POST /api/v1/imports`, `GET /api/v1/imports/{job_id}` |
 | Exceptions | `GET /api/v1/exceptions`, `PATCH /api/v1/exceptions/{id}` |
-| Tax | `GET /api/v1/tax` |
+| Tax (per asset and per financial year) | `GET /api/v1/tax` |
 | Exports | `GET /api/v1/export/ledger.csv`, `GET /api/v1/export/exceptions.csv`, `GET /api/v1/export/report.pdf` |
 | Demo | `POST /api/v1/demo/load`, `POST /api/v1/reset` |
 | Webhooks | `POST /api/v1/webhooks/transactions` |
@@ -245,9 +247,13 @@ Settings are read from environment variables, with `.env` support through Pydant
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `DEMO_MODE` | `true` | Enables sample loading and unauthenticated write operations. Set to `false` outside demos. |
-| `API_KEY` | empty | Required for write calls when demo mode is disabled; clients send `X-API-Key`. |
-| `DATABASE_URL` | `sqlite:///./data/orbit.db` | SQLite or Postgres connection URL. |
+| `AUTH_REQUIRED` | `true` | Real accounts: every data route needs sign-in and each user sees only their own data. `false` is single-user mode for local use (no sign-in); never use it on a public host. |
+| `ALLOW_REGISTRATION` | `true` | Set to `false` to close new sign-ups. |
+| `COOKIE_SECURE` | `true` | Send the session cookie over HTTPS only. Set `false` only for plain-http local development. |
+| `SESSION_DAYS` | `14` | How long a sign-in lasts. |
+| `AUTH_RATE_LIMIT` | `10/minute` | Sign-up and sign-in attempts allowed per visitor address. |
+| `DEMO_MODE` | `true` | Lets a signed-in user reset their own data. It never affects other users. |
+| `DATABASE_URL` | `sqlite:///./data/orbit.db` | SQLite or Postgres connection URL. `postgres://` and `postgresql://` URLs from hosting providers work as given. |
 | `PRICES_ONLINE` | `false` | Enables optional CoinGecko lookups before fallback prices. |
 | `CORS_ORIGINS` | local ports | Comma-separated allowed browser origins. |
 | `TRANSFER_WINDOW_HOURS` | `6` | Maximum transfer matching time window. |
@@ -256,7 +262,11 @@ Settings are read from environment variables, with `.env` support through Pydant
 | `FEES_AS_COST` | `false` | Whether fees are included in acquisition cost for the estimate. |
 | `ANTHROPIC_API_KEY` | empty | Optional key for assisted column mapping; the application works without it. |
 
-For a production deployment, set `DEMO_MODE=false`, configure `API_KEY`, use Postgres for durable storage, and restrict `CORS_ORIGINS` to known frontend origins.
+For a production deployment keep `AUTH_REQUIRED=true`, use Postgres for durable storage, and restrict `CORS_ORIGINS` to known frontend origins.
+
+### Accounts and privacy
+
+People sign up with an email and password. Passwords are hashed with scrypt, and the browser holds only a random session token in an HttpOnly cookie; the database stores a hash of that token. Every table that holds user data carries a `user_id`, and the database session adds that filter to every read and stamps it on every write, so one user cannot read or change another's imports, ledger, exceptions, tax estimate, or webhook settings. Users can delete their account and all of its data from Settings. Machine access with API tokens is not built yet, so the inbound webhook works from a signed-in browser session only.
 
 ## Testing and CI
 
@@ -321,13 +331,13 @@ docker run --rm -p 8000:8000 crypto-orbit
 
 `render.yaml` provides a Docker web-service blueprint. Before using it with real data:
 
-- Set `DEMO_MODE=false`.
-- Set a strong `API_KEY` secret.
-- Use a durable Postgres `DATABASE_URL` rather than local SQLite.
+- Create a Postgres database (Render Postgres, Neon, Supabase, or similar) and paste its connection string into the service's `DATABASE_URL` setting. The blueprint leaves it blank on purpose.
+- Keep `AUTH_REQUIRED=true` and `COOKIE_SECURE=true` (the blueprint sets both).
+- Create your own account, then set `ALLOW_REGISTRATION=false` if you do not want strangers signing up.
 - Configure the correct `CORS_ORIGINS`.
 - Confirm `/ready` is healthy after deployment.
 
-SQLite on an ephemeral hosting disk is suitable for demos only; data can be lost when the instance is replaced.
+Render's free Postgres plan expires after a limited period, so for data you want to keep, use a paid Render database or an external provider with a durable free tier. SQLite on an ephemeral hosting disk loses accounts and data when the instance is replaced; the app logs a warning at startup if it sees that combination.
 
 ## Security and limitations
 
