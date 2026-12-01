@@ -1,0 +1,25 @@
+# Rebrand follow-ups (manual)
+
+The product is now **Orbit Ledger** in user-facing text. These items were deliberately left alone
+because changing them in code would break links, deploys, or integrations.
+
+## Do these by hand
+
+- [ ] Rename the GitHub repository (currently `riddhisc/Crpytoorbit`, which has a typo). GitHub
+      redirects old URLs, but update the CI badge and links in `README.md` afterwards.
+- [ ] Rename the Render service (`crypto-orbit` in `render.yaml`). This changes the public URL, so
+      update `CORS_ORIGINS`, bookmarks, and any webhook receivers at the same time.
+- [ ] Confirm domain and trademark availability for "Orbit Ledger" before any public launch.
+- [ ] Have a qualified tax professional review the tax rules before anyone relies on the estimates.
+- [ ] Decide whether the LICENSE copyright holder should be a person or company name rather than a
+      product name.
+
+## Left unchanged on purpose
+
+| Item | Why |
+| --- | --- |
+| Python package name `crypto-orbit` (`pyproject.toml`) and `crypto_orbit.egg-info` in `.dockerignore` | Renaming it breaks `pip install -e .` for existing checkouts and CI caches. |
+| npm package name `crypto-orbit-web` | Internal only; no benefit to renaming now. |
+| `orbit` CLI command | Required to keep working. |
+| Outbound webhook test message `"Crypto Orbit test event"` (`app/routers/webhooks.py`) | It is part of what receivers see. Changing it is an integration-visible change, so it is a separate decision. |
+| GitHub URLs containing `Crpytoorbit` in `README.md` | The typo is in the real repository URL; fixing the text would break the links. |

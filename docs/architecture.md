@@ -1,6 +1,6 @@
 # Architecture
 
-Crypto Orbit is one deployable app. FastAPI is the system of record. The React desk is a client of its OpenAPI contract. Design principles: every exception explains itself, bad rows never crash a file, imports are idempotent, a new exchange is one connector file, and the UI is accessible by default.
+Orbit Ledger is one deployable app. FastAPI is the system of record. The React desk is a client of its OpenAPI contract. Design principles: every exception explains itself, bad rows never crash a file, imports are idempotent, a new exchange is one connector file, and the UI is accessible by default.
 
 ## 14.1 System context
 
@@ -8,7 +8,7 @@ A trader sends untrusted files. Optional external systems are Etherscan (only wi
 
 ```mermaid
 flowchart LR
-  Trader["Aarav, untrusted files"] --> Desk["Crypto Orbit"]
+  Trader["Aarav, untrusted files"] --> Desk["Orbit Ledger"]
   Desk -.-> Etherscan["Etherscan, optional"]
   Desk -.-> Gecko["CoinGecko, optional"]
   Desk -.-> Hook["Webhook receiver, optional"]

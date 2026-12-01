@@ -1,4 +1,4 @@
-"""Crypto Orbit FastAPI application."""
+"""Orbit Ledger FastAPI application."""
 
 import logging
 from collections.abc import AsyncIterator

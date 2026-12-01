@@ -1,11 +1,11 @@
 [project]
 name = "crypto-orbit"
 version = "0.1.0"
-description = "Crypto Orbit Reconciliation Desk — normalize, reconcile, and estimate India tax on retail crypto records."
+description = "Orbit Ledger — normalize, reconcile, and estimate India tax on retail crypto records."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
-authors = [{ name = "Crypto Orbit" }]
+authors = [{ name = "Orbit Ledger" }]
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.32",

@@ -80,4 +80,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t crypto-orbit .
+      - run: docker build -t orbit-ledger .

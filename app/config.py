@@ -13,7 +13,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    app_name: str = "Crypto Orbit Reconciliation Desk"
+    app_name: str = "Orbit Ledger"
     # Allows the "reset my data" endpoint. Sample loading is always available to signed-in users.
     demo_mode: bool = True
     # Kept for older deployments. Browser sign-in has replaced the shared API key.

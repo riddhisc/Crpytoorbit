@@ -18,7 +18,7 @@ from app.reconcile.service import reconcile
 from app.services.export import exceptions_csv, ledger_csv
 from app.services.ingest import ingest_files, preflight
 
-cli = typer.Typer(no_args_is_help=True, help="Crypto Orbit reconciliation commands.")
+cli = typer.Typer(no_args_is_help=True, help="Orbit Ledger reconciliation commands.")
 
 
 def _ready() -> None:

@@ -68,7 +68,7 @@ export function AppShell({ children, title }: { children: React.ReactNode; title
       <div className="md:flex">
         <aside className={`hidden border-r border-line bg-surface md:block ${sidebar ? "w-60" : "w-16"}`}>
           <div className="flex items-center justify-between px-4 py-5">
-            <span className="font-semibold">{sidebar ? "Crypto Orbit" : "CO"}</span>
+            <span className="font-semibold">{sidebar ? "Orbit Ledger" : "CO"}</span>
             <button className="min-h-11 min-w-11" aria-label="Collapse sidebar" onClick={toggleSidebar}>
               {sidebar ? "«" : "»"}
             </button>
@@ -96,7 +96,7 @@ export function AppShell({ children, title }: { children: React.ReactNode; title
               <button className="min-h-11 rounded-md border border-line px-3 text-sm" onClick={toggleTheme}>
                 {theme === "dark" ? "Light" : "Dark"}
               </button>
-              <span className="rounded-md border border-line px-2 py-1 text-xs" title="Crypto Orbit never asks for private keys or exchange API secrets.">
+              <span className="rounded-md border border-line px-2 py-1 text-xs" title="Orbit Ledger never asks for private keys or exchange API secrets.">
                 Public addresses & CSV only
               </span>
               {session.data?.auth_required ? (

@@ -34,5 +34,5 @@ def export_pdf(session: DbSession) -> Response:
     return Response(
         content=payload,
         media_type="application/pdf",
-        headers={"Content-Disposition": "attachment; filename=crypto-orbit-report.pdf"},
+        headers={"Content-Disposition": "attachment; filename=orbit-ledger-report.pdf"},
     )
