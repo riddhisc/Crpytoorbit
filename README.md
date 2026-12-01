@@ -1,9 +1,9 @@
-# Crypto Orbit Reconciliation Desk
+# Orbit Ledger
 
 [![CI](https://github.com/riddhisc/Crpytoorbit/actions/workflows/ci.yml/badge.svg)](https://github.com/riddhisc/Crpytoorbit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Crypto Orbit is a reconciliation desk for retail crypto records spread across exchanges and wallets. It creates one canonical ledger, identifies records that do not reconcile, and produces an India-focused FIFO tax estimate.
+Orbit Ledger (formerly Crypto Orbit) is a reconciliation desk for retail crypto records spread across exchanges and wallets. It creates one canonical ledger, identifies records that do not reconcile, and produces an India-focused FIFO tax estimate.
 
 It is designed for CSV and public-wallet workflows. It never asks for private keys or exchange API secrets.
 
@@ -323,8 +323,8 @@ Read [docs/writing-a-connector.md](docs/writing-a-connector.md), then:
 The root `Dockerfile` builds the web application and packages it with FastAPI. Build and run it directly with:
 
 ```bash
-docker build -t crypto-orbit .
-docker run --rm -p 8000:8000 crypto-orbit
+docker build -t orbit-ledger .
+docker run --rm -p 8000:8000 orbit-ledger
 ```
 
 ### Render

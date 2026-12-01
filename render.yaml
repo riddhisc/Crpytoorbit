@@ -6,6 +6,8 @@
 # and data would not survive.
 services:
   - type: web
+    # Service name and URL are intentionally unchanged: renaming them changes the deploy URL.
+    # See docs/rebrand-followups.md.
     name: crypto-orbit
     runtime: docker
     plan: free

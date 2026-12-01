@@ -6,6 +6,8 @@ COPY web/ ./
 RUN npm run build
 
 FROM python:3.11-slim
+LABEL org.opencontainers.image.title="Orbit Ledger" \
+      org.opencontainers.image.description="Crypto reconciliation and India tax estimate"
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1

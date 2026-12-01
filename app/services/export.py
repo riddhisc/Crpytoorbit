@@ -121,9 +121,9 @@ def report_pdf(session: Session, summary: dict[str, Any]) -> bytes:
     pdf = canvas.Canvas(buffer, pagesize=A4)
     width, height = A4
     y = height - 20 * mm
-    pdf.setTitle("Crypto Orbit estimate")
+    pdf.setTitle("Orbit Ledger estimate")
     pdf.setFont("Helvetica-Bold", 16)
-    pdf.drawString(20 * mm, y, "Crypto Orbit — reconciliation report")
+    pdf.drawString(20 * mm, y, "Orbit Ledger — reconciliation report")
     y -= 8 * mm
     pdf.setFont("Helvetica", 9)
     pdf.drawString(

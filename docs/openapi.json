@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Crypto Orbit Reconciliation Desk",
+    "title": "Orbit Ledger",
     "summary": "Normalize exchange exports, reconcile them, and estimate India crypto tax.",
     "version": "0.1.0"
   },

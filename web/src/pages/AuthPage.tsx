@@ -46,9 +46,9 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
 
   return (
     <main className="mx-auto grid min-h-screen max-w-sm content-center gap-4 p-6">
-      <h1 className="text-2xl font-semibold">Crypto Orbit</h1>
+      <h1 className="text-2xl font-semibold">Orbit Ledger</h1>
       <p className="text-sm text-muted">
-        {registering ? "Create an account to keep your own private ledger." : "Sign in to your reconciliation desk."}
+        {registering ? "Create an account to keep your own private ledger." : "Sign in to your Orbit Ledger."}
       </p>
       <form onSubmit={(event) => void submit(event)} className="space-y-3" noValidate>
         <label className="block text-sm">
@@ -90,7 +90,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
       ) : config.data?.allow_registration ? (
         <p className="text-sm">New here? <Link className="underline" to="/signup">Create an account</Link></p>
       ) : null}
-      <p className="text-xs text-muted">Crypto Orbit never asks for private keys or exchange API secrets.</p>
+      <p className="text-xs text-muted">Orbit Ledger never asks for private keys or exchange API secrets.</p>
     </main>
   );
 }
