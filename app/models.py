@@ -91,6 +91,8 @@ class ExceptionRecord(SQLModel, table=True):
     suggested_fix: str
     status: str = Field(default="open", index=True)
     resolution_note: str | None = None
+    # Structured reason chosen in the review panel (see app/services/reasons.py).
+    reason_code: str | None = None
     resolved_at: datetime | None = None
     fingerprint: str
     details: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
@@ -119,6 +121,27 @@ class MatchedTransfer(SQLModel, table=True):
     match_kind: str
 
 
+class MatchSnapshot(SQLModel, table=True):
+    """Match-rate reading written after every reconcile run. Feeds the dashboard sparkline."""
+
+    __tablename__ = "match_snapshot"
+    id: str = Field(default_factory=new_id, primary_key=True)
+    user_id: str = Field(default="", index=True)
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+    trigger: str = "reconcile"
+    total_records: int = 0
+    records_in_open_exceptions: int = 0
+    # Headline figure: 100 minus the share of imported records tied up in open exceptions.
+    records_matched_pct: Decimal = Field(
+        default=Decimal("0"), sa_column=Column(Numeric(7, 2), nullable=False)
+    )
+    # The older transfer-based figure, kept for comparison.
+    transfers_matched_pct: Decimal = Field(
+        default=Decimal("0"), sa_column=Column(Numeric(7, 2), nullable=False)
+    )
+    open_exceptions: int = 0
+
+
 class PriceCache(SQLModel, table=True):
     __tablename__ = "price_cache"
     id: str = Field(default_factory=new_id, primary_key=True)
@@ -136,6 +159,7 @@ class ResolutionEvent(SQLModel, table=True):
     from_status: str | None = None
     to_status: str
     note: str | None = None
+    reason_code: str | None = None
     actor: str = "demo-user"
     created_at: datetime = Field(default_factory=utcnow)
 
