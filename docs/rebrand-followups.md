@@ -23,3 +23,12 @@ because changing them in code would break links, deploys, or integrations.
 | `orbit` CLI command | Required to keep working. |
 | Outbound webhook test message `"Crypto Orbit test event"` (`app/routers/webhooks.py`) | It is part of what receivers see. Changing it is an integration-visible change, so it is a separate decision. |
 | GitHub URLs containing `Crpytoorbit` in `README.md` | The typo is in the real repository URL; fixing the text would break the links. |
+
+## Added during the redesign
+
+- [ ] Regenerate `docs/openapi.json` and `web/src/api/schema.ts` (`python scripts/export_openapi.py`).
+      They were last generated before the new routes were added, and could not be regenerated in the
+      authoring environment.
+- [ ] Regenerate the README screenshots: `cd web && npm run screenshots`.
+- [ ] Decide whether to add cess, surcharge and a loss-offset switch to the tax engine
+      (see `docs/tax-rules.md`).

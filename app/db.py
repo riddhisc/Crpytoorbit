@@ -1,6 +1,7 @@
 """Database engine, sessions, and Alembic bootstrap."""
 
 from collections.abc import Iterator
+from functools import lru_cache
 from pathlib import Path
 
 from sqlalchemy.engine import Engine
@@ -63,3 +64,23 @@ def run_migrations() -> None:
         Path("data").mkdir(parents=True, exist_ok=True)
     cfg = Config(str(Path(__file__).resolve().parent.parent / "alembic.ini"))
     command.upgrade(cfg, "head")
+
+
+_ALEMBIC_DIR = Path(__file__).resolve().parent.parent / "alembic"
+
+
+@lru_cache
+def head_revision() -> str:
+    """The newest migration in the alembic/versions folder.
+
+    Read from the migration scripts, so adding a migration never needs a second edit for /ready.
+    """
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    cfg = Config(str(_ALEMBIC_DIR.parent / "alembic.ini"))
+    cfg.set_main_option("script_location", str(_ALEMBIC_DIR))
+    head = ScriptDirectory.from_config(cfg).get_current_head()
+    if head is None:
+        raise RuntimeError("No Alembic migrations were found.")
+    return str(head)

@@ -59,8 +59,13 @@ def _d(value: object) -> Decimal:
 
 
 def compute_fifo(
-    txs: list[CanonicalTx], matches: list[TransferMatch], settings: Settings
+    txs: list[CanonicalTx],
+    matches: list[TransferMatch],
+    settings: Settings,
+    lot_book: dict[str, list[tuple[Lot, Decimal]]] | None = None,
 ) -> dict[str, TaxSummary]:
+    """`lot_book` is optional. When given, every lot created is also recorded there with its
+    original quantity, so callers can show purchase lots with what remains. It changes no result."""
     matched_out = {tx_id(match.out_tx): match for match in matches}
     matched_in = {tx_id(match.in_tx) for match in matches}
     lots: dict[str, deque[Lot]] = {}
@@ -73,10 +78,14 @@ def compute_fifo(
         asset = tx.asset
         book = lots.setdefault(asset, deque())
         if tx.kind == "TRADE" and tx.side == "BUY":
-            book.append(_buy_lot(tx, settings))
+            lot = _buy_lot(tx, settings)
+            book.append(lot)
+            _track(lot_book, asset, lot)
         elif tx.kind == "TRANSFER_IN" and tx.id not in matched_in:
             price = get_price_inr_sync(asset, as_utc(tx.ts_utc)) or Decimal("0")
-            book.append(Lot(tx.id, as_utc(tx.ts_utc).isoformat(), _d(tx.qty), price))
+            lot = Lot(tx.id, as_utc(tx.ts_utc).isoformat(), _d(tx.qty), price)
+            book.append(lot)
+            _track(lot_book, asset, lot)
         elif tx.kind == "TRANSFER_OUT":
             match = matched_out.get(tx.id)
             if match is not None:
@@ -100,6 +109,11 @@ def compute_fifo(
             tds=_q(proceeds * tds_rate),
         )
     return result
+
+
+def _track(lot_book: dict[str, list[tuple[Lot, Decimal]]] | None, asset: str, lot: Lot) -> None:
+    if lot_book is not None:
+        lot_book.setdefault(asset, []).append((lot, lot.qty))
 
 
 def _buy_lot(tx: CanonicalTx, settings: Settings) -> Lot:

@@ -87,3 +87,21 @@ Routes render pages. Pages use feature components and the UI kit. TanStack Query
 GitHub Actions lints, typechecks, tests on SQLite and Postgres, runs Playwright, and builds the Docker image. Render's free web service runs that image. SQLite on the free disk is ephemeral: a restart can drop the file. That is acceptable for the demo and wrong for a customer. Set `DATABASE_URL` to Postgres (the compose profile `postgres`) before real data lands.
 
 See [security.md](security.md), [runbook.md](runbook.md), and [customer-onboarding.md](customer-onboarding.md).
+
+
+## Orbit Ledger additions
+
+- **Match rate.** The headline is records-based: 100 minus the share of imported records tied to an
+  open exception (`app/services/snapshots.py`). The older transfer-based figure stays in
+  `Summary.matched_pct`. Every reconcile run appends a row to `match_snapshot` (migration
+  `0003_match_snapshots`), which feeds the dashboard sparkline through `GET /api/v1/match-rate`.
+- **Migrations and /ready.** `/ready` compares the database revision with the newest script in
+  `alembic/versions` (`app.db.head_revision`). Adding a migration needs no second edit.
+- **Screens.** `app/routers/desk.py` adds `GET /holdings`, `GET /assets/{asset}`, `GET /match-rate`,
+  `GET /connections` and `POST /imports/preview`. `GET /tax` gains `?fy=` and extra fields. Existing
+  routes and fields are unchanged.
+- **Import preview.** `POST /imports/preview` runs the connector parse and counts rows, missing fees,
+  duplicates and errors. It stores nothing.
+- **Resolution reasons.** `app/services/reasons.py` lists, per exception type, the honest choices the
+  review panel may offer. See `docs/planned-overrides.md` for what is deliberately not built.
+- **Tax rules.** See `docs/tax-rules.md`.

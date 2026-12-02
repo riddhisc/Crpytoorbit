@@ -15,9 +15,11 @@ from app.schemas import (
     ExceptionItem,
     HistoryEvent,
     Page,
+    ResolutionOption,
     StatusUpdate,
 )
 from app.services.read import evidence_for, exception_counts, list_exceptions
+from app.services.reasons import options_for
 from app.services.resolve import apply_status
 from app.tenancy import get_owned
 
@@ -98,6 +100,16 @@ def detail(exception_id: str, session: DbSession) -> ExceptionDetail:
         evidence=[EvidenceRow.model_validate(item) for item in evidence_for(session, row)],
         history=[HistoryEvent.model_validate(event) for event in history],
         details=row.details or {},
+        resolution_options=[
+            ResolutionOption(
+                code=item.code,
+                label=item.label,
+                status=item.status,
+                effect=item.effect,
+                changes_ledger=item.changes_ledger,
+            )
+            for item in options_for(row.type)
+        ],
     )
 
 
@@ -112,4 +124,8 @@ def patch_exception(
     row = get_owned(session, ExceptionRecord, exception_id)
     if row is None:
         raise AppError(404, "NOT_FOUND", "Exception not found.")
-    return _item(apply_status(session, row, body.status, body.resolution_note, actor))
+    return _item(
+        apply_status(
+            session, row, body.status, body.resolution_note, actor, reason_code=body.reason_code
+        )
+    )

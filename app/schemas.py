@@ -91,6 +91,7 @@ class ExceptionItem(APIModel):
     suggested_fix: str
     status: str
     resolution_note: str | None = None
+    reason_code: str | None = None
     resolved_at: datetime | None = None
     fingerprint: str
 
@@ -114,19 +115,34 @@ class HistoryEvent(APIModel):
     from_status: str | None
     to_status: str
     note: str | None
+    reason_code: str | None = None
     actor: str
     created_at: datetime
+
+
+class ResolutionOption(APIModel):
+    """One honest choice in the review panel. `effect` says what it does and does not change."""
+
+    code: str
+    label: str
+    status: str = Field(examples=["resolved"])
+    effect: str
+    changes_ledger: bool = False
 
 
 class ExceptionDetail(ExceptionItem):
     evidence: list[EvidenceRow]
     history: list[HistoryEvent]
     details: dict[str, Any]
+    resolution_options: list[ResolutionOption] = Field(default_factory=list)
 
 
 class StatusUpdate(APIModel):
     status: str = Field(examples=["resolved"])
     resolution_note: str = ""
+    # Optional structured reason from ExceptionDetail.resolution_options. When the note is blank the
+    # reason's label is saved as the note, so resolving always leaves a readable audit entry.
+    reason_code: str | None = None
 
 
 class BulkUpdate(APIModel):
@@ -144,7 +160,12 @@ class Holding(APIModel):
 
 class Summary(APIModel):
     total_tx: int
+    # Transfer-based figure (matched transfer legs / transfers). Kept for compatibility.
     matched_pct: Money
+    # Headline figure: 100 minus the share of imported records tied up in open exceptions.
+    records_matched_pct: Money = Decimal("0")
+    total_records: int = 0
+    records_in_open_exceptions: int = 0
     open_exceptions: int
     value_at_risk_inr: Money
     by_type: dict[str, int]
@@ -189,6 +210,32 @@ class TaxFinancialYear(APIModel):
     tds_inr: Money
 
 
+class TaxAssetYear(TaxFinancialYear):
+    asset: str
+
+
+class TaxRule(APIModel):
+    """One rule behind the estimate, with its value, where it comes from, and whether it is applied."""
+
+    key: str
+    label: str
+    value: str
+    applied: bool
+    configurable_via: str | None = None
+    note: str
+
+
+class TaxYearSelection(APIModel):
+    financial_year: str
+    sales_count: int
+    proceeds_inr: Money
+    realized_gain_inr: Money
+    taxable_gain_inr: Money
+    estimated_tax_inr: Money
+    tds_inr: Money
+    assets: list[TaxAssetYear]
+
+
 class TaxResponse(APIModel):
     assets: list[TaxAsset]
     totals: TaxAsset
@@ -197,6 +244,118 @@ class TaxResponse(APIModel):
     tds_rate_pct: Money
     fees_as_cost: bool
     disclaimer: str
+    # Added for the Orbit Ledger tax screen. Existing fields above are unchanged.
+    by_asset_financial_year: list[TaxAssetYear] = Field(default_factory=list)
+    open_exceptions_affecting_estimate: int = 0
+    open_exceptions_by_asset: dict[str, int] = Field(default_factory=dict)
+    rules: list[TaxRule] = Field(default_factory=list)
+    selected_year: TaxYearSelection | None = None
+
+
+class AssetHolding(APIModel):
+    asset: str
+    name: str
+    balance: Money
+    open_exceptions: int
+    estimated_tax_inr: Money
+    net_gain_inr: Money
+
+
+class HoldingsResponse(APIModel):
+    financial_year: str | None = None
+    financial_years: list[str] = Field(default_factory=list)
+    items: list[AssetHolding]
+
+
+class LotOut(APIModel):
+    tx_id: str
+    acquired_ts: str
+    qty: Money
+    unit_cost: Money
+    remaining: Money
+
+
+class AssetSale(SaleOut):
+    financial_year: str
+
+
+class AssetDetail(APIModel):
+    asset: str
+    name: str
+    balance: Money
+    open_exceptions: int
+    financial_years: list[str]
+    lots: list[LotOut]
+    sales: list[AssetSale]
+    tax_by_year: list[TaxFinancialYear]
+
+
+class MatchSnapshotOut(APIModel):
+    id: str
+    created_at: datetime
+    trigger: str
+    total_records: int
+    records_in_open_exceptions: int
+    records_matched_pct: Money
+    transfers_matched_pct: Money
+    open_exceptions: int
+
+
+class MatchRate(APIModel):
+    records_matched_pct: Money
+    transfers_matched_pct: Money
+    total_records: int
+    records_in_open_exceptions: int
+    open_exceptions: int
+    history: list[MatchSnapshotOut]
+
+
+class PreviewIssue(APIModel):
+    row_number: int
+    reason: str
+    severity: str
+
+
+class ImportPreviewFile(APIModel):
+    filename: str
+    connector: str | None = None
+    confidence: str | None = None
+    # ready | already_imported | needs_mapping
+    status: str
+    rows_ready: int = 0
+    missing_fees: int = 0
+    duplicates: int = 0
+    errors: int = 0
+    warnings: int = 0
+    headers: list[str] = Field(default_factory=list)
+    sample_issues: list[PreviewIssue] = Field(default_factory=list)
+
+
+class ImportPreview(APIModel):
+    files: list[ImportPreviewFile]
+    can_import: bool
+
+
+class ConnectorCard(APIModel):
+    key: str
+    label: str
+    kind: str = Field(examples=["builtin"])
+    last_import_at: datetime | None = None
+    last_filename: str | None = None
+    files_imported: int = 0
+    records: int = 0
+
+
+class WebhookStatus(APIModel):
+    enabled: bool
+    url_set: bool
+    last_delivery_status: str | None = None
+    last_delivery_at: datetime | None = None
+
+
+class ConnectionsResponse(APIModel):
+    connectors: list[ConnectorCard]
+    webhook: WebhookStatus
 
 
 class ImportIssueOut(APIModel):

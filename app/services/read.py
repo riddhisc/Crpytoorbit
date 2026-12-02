@@ -22,6 +22,8 @@ from app.reconcile.fy import summarize_by_financial_year
 from app.reconcile.matcher import TransferMatch
 from app.reconcile.prices import get_price_inr_sync
 from app.repositories.analytics import holdings, running_balances
+from app.services.insights import tax_extras
+from app.services.snapshots import records_metrics
 from app.tenancy import get_owned, owned
 
 
@@ -218,9 +220,13 @@ def summary(session: Session) -> dict:
                 "open_exceptions": per_asset.get(asset, 0),
             }
         )
+    metrics = records_metrics(session)
     return {
         "total_tx": int(total_tx),
         "matched_pct": matched_pct,
+        "records_matched_pct": metrics["records_matched_pct"],
+        "total_records": metrics["total_records"],
+        "records_in_open_exceptions": metrics["records_in_open_exceptions"],
         "open_exceptions": len(open_rows),
         "value_at_risk_inr": value.quantize(Decimal("0.01")),
         "by_type": by_type,
@@ -230,7 +236,7 @@ def summary(session: Session) -> dict:
     }
 
 
-def tax_report(session: Session) -> dict:
+def tax_report(session: Session, fy: str | None = None) -> dict:
     settings = get_settings()
     txs = list(session.exec(select(CanonicalTx)).all())
     matches = []
@@ -277,6 +283,7 @@ def tax_report(session: Session) -> dict:
         "tds_rate_pct": settings.tds_rate_pct,
         "fees_as_cost": settings.fees_as_cost,
         "disclaimer": "ESTIMATE, not tax advice. Verify against current Income Tax rules / consult a CA.",
+        **tax_extras(session, computed, all_sales, settings, fy),
     }
 
 
@@ -348,6 +355,7 @@ def audit_log(session: Session, page: int, page_size: int) -> tuple[list[dict], 
             "from_status": event.from_status,
             "to_status": event.to_status,
             "note": event.note,
+            "reason_code": event.reason_code,
             "actor": event.actor,
             "created_at": event.created_at,
         }
