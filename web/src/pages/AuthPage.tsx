@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/client";
+import { AuthLayout } from "@/components/shell/AuthLayout";
 import { Button } from "@/components/ui/Button";
 import { PasswordField } from "@/components/ui/PasswordField";
 
@@ -46,7 +47,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   }
 
   return (
-    <main className="shell-narrow auth">
+    <AuthLayout>
       <h1>Orbit Ledger</h1>
       <p className="muted">
         {registering ? "Create an account to keep your own private ledger." : "Sign in to your Orbit Ledger."}
@@ -89,6 +90,6 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         <p >New here? <Link to="/signup">Create an account</Link></p>
       ) : null}
       <p className="muted">Orbit Ledger never asks for private keys or exchange API secrets.</p>
-    </main>
+    </AuthLayout>
   );
 }

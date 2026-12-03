@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "@/api/client";
+import { AuthLayout } from "@/components/shell/AuthLayout";
 import { Button } from "@/components/ui/Button";
 import { PasswordField } from "@/components/ui/PasswordField";
 
@@ -29,7 +30,7 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <main className="shell-narrow auth">
+    <AuthLayout>
       <h1>Reset your password</h1>
       {sent ? (
         <>
@@ -56,7 +57,7 @@ export function ForgotPasswordPage() {
           </p>
         </>
       )}
-    </main>
+    </AuthLayout>
   );
 }
 
@@ -89,18 +90,18 @@ export function ResetPasswordPage() {
 
   if (!token) {
     return (
-      <main className="shell-narrow auth">
+      <AuthLayout>
         <h1>Reset your password</h1>
         <p role="alert" className="neg">This reset link is incomplete. Request a new one.</p>
         <p>
           <Link to="/forgot-password">Send a new link</Link>
         </p>
-      </main>
+      </AuthLayout>
     );
   }
 
   return (
-    <main className="shell-narrow auth">
+    <AuthLayout>
       <h1>Choose a new password</h1>
       {done ? (
         <>
@@ -122,6 +123,6 @@ export function ResetPasswordPage() {
           </p>
         </form>
       )}
-    </main>
+    </AuthLayout>
   );
 }
