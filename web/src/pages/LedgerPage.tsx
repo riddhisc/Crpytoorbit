@@ -1,58 +1,63 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { useState } from "react";
 import { api, copyDiagnostics } from "@/api/client";
+import type { LedgerRow } from "@/api/client";
 import { AppShell } from "@/components/shell/AppShell";
-import { DataTable, Pagination } from "@/components/ui/DataTable";
 import { Badge } from "@/components/ui/Badge";
-import { Modal } from "@/components/ui/Drawer";
-import { CopyButton } from "@/components/ui/FileDropzone";
-import { EmptyState, ErrorState, Skeleton } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
+import { Card, EmptyState, ErrorState, LoadingBlock } from "@/components/ui/Card";
+import { Modal } from "@/components/ui/Panel";
+import { CopyButton, Field } from "@/components/ui/Misc";
+import { PrivacyBlur } from "@/components/ui/PrivacyBlur";
+import { Pagination, Table } from "@/components/ui/Table";
+import { errorText } from "@/lib/errors";
 import { formatInr, formatLocal, formatQty, formatUtc } from "@/lib/format";
 
 export function LedgerPage() {
   const [params, setParams] = useSearchParams();
   const [raw, setRaw] = useState<string | null>(null);
-  const [density, setDensity] = useState<"compact" | "comfortable">("comfortable");
   const query = params.toString();
   const list = useQuery({ queryKey: ["ledger", query], queryFn: ({ signal }) => api.ledger(query, signal) });
+  const setParam = (key: string, value: string) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      if (key !== "page") next.delete("page");
+      return next;
+    });
   return (
-    <AppShell title="Ledger">
-      <div className="mb-3 flex flex-wrap gap-2">
-        <input aria-label="Filter asset" className="min-h-11 rounded-md border border-line bg-bg px-3" placeholder="Asset" value={params.get("asset") ?? ""} onChange={(event) => {
-          const next = new URLSearchParams(params);
-          if (event.target.value) next.set("asset", event.target.value.toUpperCase());
-          else next.delete("asset");
-          setParams(next);
-        }} />
-        <button className="min-h-11 rounded-md border border-line px-3 text-sm" onClick={() => setDensity(density === "compact" ? "comfortable" : "compact")}>Density</button>
-      </div>
-      {list.isLoading ? <Skeleton className="h-40" /> : null}
-      {list.isError ? <ErrorState message={(list.error as Error).message} onRetry={() => void list.refetch()} onCopy={() => void copyDiagnostics(list.error)} /> : null}
-      {list.data ? (
-        <DataTable
-          density={density}
-          rows={list.data.items}
-          empty={<EmptyState title="Ledger is empty" body="Load the sample or import a file." />}
-          columns={[
-            { key: "when", header: "When", render: (row) => <span title={formatUtc(row.ts_utc)}>{formatLocal(row.ts_utc)}</span> },
-            { key: "source", header: "Source", render: (row) => <Badge>{row.source}</Badge> },
-            { key: "kind", header: "Kind", render: (row) => row.kind },
-            { key: "asset", header: "Asset", render: (row) => <span className="num">{row.asset}</span> },
-            { key: "qty", header: "Qty", render: (row) => <span className={`num ${row.excluded ? "line-through" : ""}`}>{formatQty(row.qty)} {row.excluded ? "duplicate" : ""}</span> },
-            { key: "price", header: "Price", render: (row) => <span className="num">{formatInr(row.price_inr)}</span> },
-            { key: "match", header: "Match", render: (row) => row.match_note ? <span title={row.matched_tx_id ?? ""}>⛓ {row.match_note}</span> : "—" },
-            { key: "raw", header: "Raw", render: (row) => <button className="min-h-11 text-sm underline" onClick={(event) => { event.stopPropagation(); setRaw(JSON.stringify(row.raw, null, 2)); }}>View raw</button> },
-          ]}
-        />
-      ) : null}
-      <Pagination page={list.data?.page ?? 1} pageSize={list.data?.page_size ?? 50} total={list.data?.total ?? 0} onPage={(page) => {
-        const next = new URLSearchParams(params);
-        next.set("page", String(page));
-        setParams(next);
-      }} />
-      <Modal open={raw !== null} onOpenChange={(open) => !open && setRaw(null)} title="Original row">
-        <pre className="max-h-80 overflow-auto text-xs">{raw}</pre>
+    <AppShell title="Ledger" hero="title">
+      <Card wide>
+        <div className="filters">
+          <Field label="Asset">
+            <input placeholder="e.g. BTC" value={params.get("asset") ?? ""} onChange={(e) => setParam("asset", e.target.value.toUpperCase())} />
+          </Field>
+        </div>
+        {list.isLoading ? <LoadingBlock label="Loading ledger…" /> : null}
+        {list.isError ? <ErrorState message={errorText(list.error)} onRetry={() => void list.refetch()} onCopy={() => void copyDiagnostics(list.error)} /> : null}
+        {list.data ? (
+          <Table<LedgerRow>
+            caption="Ledger"
+            rows={list.data.items}
+            empty={<EmptyState title="Ledger is empty" body="Import a file or load the sample data to see records here." />}
+            columns={[
+              { key: "when", header: "When", render: (r) => <span title={formatUtc(r.ts_utc)}>{formatLocal(r.ts_utc)}</span> },
+              { key: "source", header: "Source", render: (r) => <Badge>{r.source}</Badge> },
+              { key: "kind", header: "Kind", render: (r) => r.kind },
+              { key: "asset", header: "Asset", render: (r) => r.asset },
+              { key: "qty", header: "Qty", numeric: true, render: (r) => <PrivacyBlur>{formatQty(r.qty)}{r.excluded ? " (duplicate)" : ""}</PrivacyBlur> },
+              { key: "price", header: "Price", numeric: true, render: (r) => <PrivacyBlur>{formatInr(r.price_inr)}</PrivacyBlur> },
+              { key: "match", header: "Match", render: (r) => (r.match_note ? <span title={r.matched_tx_id ?? ""}>{r.match_note}</span> : "—") },
+              { key: "raw", header: "Raw", render: (r) => <Button variant="ghost" onClick={() => setRaw(JSON.stringify(r.raw, null, 2))}>View raw</Button> },
+            ]}
+          />
+        ) : null}
+        <Pagination page={list.data?.page ?? 1} pageSize={list.data?.page_size ?? 50} total={list.data?.total ?? 0} onPage={(p) => setParam("page", String(p))} />
+      </Card>
+      <Modal open={raw !== null} onOpenChange={(o) => !o && setRaw(null)} title="Original row">
+        <pre className="rawjson">{raw}</pre>
         {raw ? <CopyButton text={raw} /> : null}
       </Modal>
     </AppShell>

@@ -1,12 +1,14 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { RequireAuth } from "@/lib/session";
+import { Boot } from "@/components/shell/Boot";
 
-const OverviewPage = lazy(() => import("@/pages/OverviewPage").then((m) => ({ default: m.OverviewPage })));
+const DashboardPage = lazy(() => import("@/pages/DashboardPage").then((m) => ({ default: m.DashboardPage })));
 const ExceptionsPage = lazy(() => import("@/pages/ExceptionsPage").then((m) => ({ default: m.ExceptionsPage })));
 const LedgerPage = lazy(() => import("@/pages/LedgerPage").then((m) => ({ default: m.LedgerPage })));
 const TaxPage = lazy(() => import("@/pages/TaxPage").then((m) => ({ default: m.TaxPage })));
-const ImportPage = lazy(() => import("@/pages/ImportPage").then((m) => ({ default: m.ImportPage })));
+const AssetPage = lazy(() => import("@/pages/AssetPage").then((m) => ({ default: m.AssetPage })));
+const ConnectionsPage = lazy(() => import("@/pages/ConnectionsPage").then((m) => ({ default: m.ConnectionsPage })));
 const AuditPage = lazy(() => import("@/pages/AuditPage").then((m) => ({ default: m.AuditPage })));
 const SettingsPage = lazy(() => import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const AuthPage = lazy(() => import("@/pages/AuthPage").then((m) => ({ default: m.AuthPage })));
@@ -14,16 +16,18 @@ const NotFoundPage = lazy(() => import("@/pages/NotFoundPage").then((m) => ({ de
 
 export function App() {
   return (
-    <Suspense fallback={<p className="p-6">Loading the desk…</p>}>
+    <Suspense fallback={<Boot message="Loading Orbit Ledger…" />}>
       <Routes>
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/signup" element={<AuthPage mode="register" />} />
         <Route element={<RequireAuth />}>
-          <Route path="/" element={<OverviewPage />} />
+          <Route path="/" element={<DashboardPage />} />
           <Route path="/exceptions" element={<ExceptionsPage />} />
           <Route path="/ledger" element={<LedgerPage />} />
           <Route path="/tax" element={<TaxPage />} />
-          <Route path="/import" element={<ImportPage />} />
+          <Route path="/assets/:asset" element={<AssetPage />} />
+          <Route path="/connections" element={<ConnectionsPage />} />
+          <Route path="/import" element={<Navigate to="/connections" replace />} />
           <Route path="/audit" element={<AuditPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/404" element={<NotFoundPage />} />

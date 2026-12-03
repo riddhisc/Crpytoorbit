@@ -1,120 +1,149 @@
-import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { api, copyDiagnostics } from "@/api/client";
 import { AppShell } from "@/components/shell/AppShell";
-import { ErrorState, Skeleton } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
-import { formatInr, formatQty } from "@/lib/format";
+import { Badge } from "@/components/ui/Badge";
+import { btnClass } from "@/components/ui/Button";
+import { Card, EmptyState, ErrorState, LoadingBlock } from "@/components/ui/Card";
+import { Field } from "@/components/ui/Misc";
+import { PrivacyBlur } from "@/components/ui/PrivacyBlur";
+import { errorText } from "@/lib/errors";
+import { pickFy } from "@/lib/fy";
+import { formatInrWhole, formatSignedInr, plural } from "@/lib/format";
+import { selectYear } from "@/lib/tax";
+import { useUi } from "@/stores/ui";
 
 export function TaxPage() {
-  const tax = useQuery({ queryKey: ["tax"], queryFn: ({ signal }) => api.tax(signal) });
-  const navigate = useNavigate();
-  const [open, setOpen] = useState<string | null>(null);
-  const hasSales = (tax.data?.assets.length ?? 0) > 0;
-  return (
-    <AppShell title="Tax">
-      <div className="mb-4 rounded-lg border border-warning/50 bg-raised p-3 text-sm">ESTIMATE, not tax advice. FIFO only. Losses are not offset against gains. Verify with a CA.</div>
-      {tax.isLoading ? <Skeleton className="h-40" /> : null}
-      {tax.isError ? <ErrorState message={(tax.error as Error).message} onRetry={() => void tax.refetch()} onCopy={() => void copyDiagnostics(tax.error)} /> : null}
-      {tax.data && !hasSales ? (
-        <div className="rounded-lg border border-line p-6 text-center" data-testid="tax-empty">
-          <p className="font-medium">No sales to report yet</p>
-          <p className="mt-1 text-sm text-muted">The estimate is built from SELL trades. Import your exchange files, or load the sample data, to see gains and tax here.</p>
-          <div className="mt-4 flex justify-center">
-            <Button variant="ghost" onClick={() => navigate("/import")}>Import your files</Button>
-          </div>
-        </div>
-      ) : null}
-      {tax.data && hasSales ? (
-        <>
-          <p className="mb-3 text-sm text-muted" title="First-in, first-out cost basis. Tax is 30% of positive per-trade gains. TDS is an informational 1% of sell value.">
-            Rate {tax.data.tax_rate_pct}% · TDS reference {tax.data.tds_rate_pct}% · fees as cost: {String(tax.data.fees_as_cost)}
-          </p>
+  const storedFy = useUi((state) => state.fy);
+  const setFy = useUi((state) => state.setFy);
+  const toast = useUi((state) => state.pushToast);
+  const query = useQuery({ queryKey: ["tax"], queryFn: ({ signal }) => api.tax(null, signal) });
 
-          {tax.data.by_financial_year.length > 0 ? (
-            <section className="mb-6" aria-labelledby="fy-heading">
-              <h2 id="fy-heading" className="mb-1 text-lg">By financial year</h2>
-              <p className="mb-2 text-sm text-muted">Indian tax years run 1 April to 31 March. Use the year you are filing for.</p>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left text-muted">
-                      <th scope="col">Year</th>
-                      <th scope="col">Sales</th>
-                      <th scope="col">Proceeds</th>
-                      <th scope="col">Realized</th>
-                      <th scope="col">Taxable</th>
-                      <th scope="col">Estimated tax</th>
-                      <th scope="col">TDS</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {tax.data.by_financial_year.map((year) => (
-                      <tr key={year.financial_year} className="border-t border-line">
-                        <th scope="row" className="py-2 text-left font-medium">{year.financial_year}</th>
-                        <td className="num">{year.sales_count}</td>
-                        <td className="num">{formatInr(year.proceeds_inr)}</td>
-                        <td className="num">{formatInr(year.realized_gain_inr)}</td>
-                        <td className="num">{formatInr(year.taxable_gain_inr)}</td>
-                        <td className="num">{formatInr(year.estimated_tax_inr)}</td>
-                        <td className="num">{formatInr(year.tds_inr)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          ) : null}
-
-          <h2 className="mb-2 text-lg">By asset, all years</h2>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead><tr className="text-left text-muted"><th scope="col">Asset</th><th scope="col">Realized</th><th scope="col">Taxable</th><th scope="col">Estimated tax</th><th scope="col">TDS</th></tr></thead>
-              <tbody>
-                {tax.data.assets.map((asset) => (
-                  <Fragment key={asset.asset}>
-                    <tr className="border-t border-line">
-                      <td>
-                        <button
-                          className="min-h-11"
-                          aria-expanded={open === asset.asset}
-                          onClick={() => setOpen(open === asset.asset ? null : asset.asset)}
-                        >
-                          {asset.asset}
-                        </button>
-                      </td>
-                      <td className="num">{formatInr(asset.realized_gain_inr)}</td>
-                      <td className="num">{formatInr(asset.taxable_gain_inr)}</td>
-                      <td className="num">{formatInr(asset.estimated_tax_inr)}</td>
-                      <td className="num">{formatInr(asset.tds_inr)}</td>
-                    </tr>
-                    {open === asset.asset ? (
-                      <tr>
-                        <td colSpan={5}>
-                          {asset.sales.map((sale) => (
-                            <div key={sale.tx_id} className="py-2 text-xs">
-                              Sell {formatQty(sale.qty)} gain {formatInr(sale.gain)}
-                              <ul>{sale.lots.map((lot, index) => <li key={index}>Lot {lot.acquired_ts || "unknown cost"} · {formatQty(lot.qty)} @ {formatInr(lot.unit_cost)}</li>)}</ul>
-                            </div>
-                          ))}
-                        </td>
-                      </tr>
-                    ) : null}
-                  </Fragment>
+  let body: React.ReactNode;
+  if (query.isLoading) {
+    body = <LoadingBlock label="Loading your tax estimate…" height={260} />;
+  } else if (query.isError || !query.data) {
+    body = (
+      <ErrorState
+        title="We could not load the tax estimate"
+        message={errorText(query.error)}
+        hint="Check your connection and retry. Your records are not affected."
+        onRetry={() => void query.refetch()}
+        onCopy={() => void copyDiagnostics(query.error)}
+      />
+    );
+  } else {
+    const data = query.data;
+    const years = data.by_financial_year.map((year) => year.financial_year);
+    const fy = pickFy(storedFy, years);
+    const selected = selectYear(data, fy);
+    const open = data.open_exceptions_affecting_estimate;
+    body = (
+      <>
+        {years.length > 0 ? (
+          <div className="filters">
+            <Field label="Financial year">
+              <select value={fy ?? ""} onChange={(event) => setFy(event.target.value)}>
+                {[...years].sort().reverse().map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
                 ))}
-                <tr className="border-t border-line font-medium">
-                  <td>Total</td>
-                  <td className="num">{formatInr(tax.data.totals.realized_gain_inr)}</td>
-                  <td className="num">{formatInr(tax.data.totals.taxable_gain_inr)}</td>
-                  <td className="num">{formatInr(tax.data.totals.estimated_tax_inr)}</td>
-                  <td className="num">{formatInr(tax.data.totals.tds_inr)}</td>
-                </tr>
-              </tbody>
-            </table>
+              </select>
+            </Field>
           </div>
-        </>
-      ) : null}
-    </AppShell>
-  );
+        ) : null}
+        {open > 0 ? (
+          <p className="banner" role="note">
+            {plural(open, "open exception")} could change this estimate.
+            <Link to="/exceptions">Review them first</Link>
+          </p>
+        ) : null}
+        <div className="grid">
+          {selected ? (
+            <>
+              <Card>
+                <h3>Total estimate</h3>
+                <div className="cap">{selected.financial_year}</div>
+                <div className="big md" data-testid="tax-total">
+                  <PrivacyBlur>{formatInrWhole(selected.estimated_tax_inr)}</PrivacyBlur>
+                </div>
+                <div className="cap">
+                  TDS <PrivacyBlur>{formatInrWhole(selected.tds_inr)}</PrivacyBlur> (informational)
+                </div>
+                <div className="cta-row" style={{ marginTop: "auto", paddingTop: 16 }}>
+                  <a className={btnClass()} href="/api/v1/export/ledger.csv" download onClick={() => toast("Ledger CSV export started")}>
+                    Export ledger
+                  </a>
+                  <a className={btnClass("ghost")} href="/api/v1/export/exceptions.csv" download onClick={() => toast("Exceptions CSV export started")}>
+                    Export exceptions
+                  </a>
+                  <a className={btnClass("ghost")} href="/api/v1/export/report.pdf" download onClick={() => toast("PDF report download started")}>
+                    PDF report
+                  </a>
+                </div>
+              </Card>
+              {selected.assets.map((row) => {
+                const gain = Number(row.realized_gain_inr);
+                const noTax = Number(row.taxable_gain_inr) === 0 && gain < 0;
+                return (
+                  <Card key={row.asset}>
+                    <h3>
+                      <Link to={`/assets/${encodeURIComponent(row.asset)}`}>{row.asset}</Link>
+                    </h3>
+                    <div className="cap">
+                      Net {gain < 0 ? "loss" : "gain"} <PrivacyBlur>{formatSignedInr(gain)}</PrivacyBlur>
+                    </div>
+                    <div className="big sm">
+                      <PrivacyBlur>{formatInrWhole(row.estimated_tax_inr)}</PrivacyBlur>
+                    </div>
+                    <div className="cap">
+                      {noTax ? "No tax on a loss. Losses are not offset." : "Tax on gains"} &middot;{" "}
+                      <Link className="link" to={`/assets/${encodeURIComponent(row.asset)}`}>
+                        See lots
+                      </Link>
+                    </div>
+                  </Card>
+                );
+              })}
+            </>
+          ) : (
+            <Card wide>
+              <EmptyState
+                title={years.length ? "No sales in this year" : "No sales yet"}
+                body="Tax is estimated from sales. Import your trades, or pick another financial year."
+              />
+            </Card>
+          )}
+          <Card wide auto>
+            <h3>How this is calculated</h3>
+            <p className="cap" style={{ maxWidth: "70ch" }}>
+              Each sale uses your oldest purchase first (FIFO). The gain on a sale is its proceeds minus the cost of the purchases it used. Tax rate {data.tax_rate_pct}%, TDS rate {data.tds_rate_pct}%. These are settings, not legal advice: check the current rules before filing.
+            </p>
+            <ul className="rules" aria-label="Rules behind the estimate">
+              {data.rules.map((rule) => (
+                <li key={rule.key}>
+                  <div className="rule-head">
+                    <span>
+                      <b>{rule.label}</b>: {rule.value}
+                    </span>
+                    <Badge tone={rule.applied ? "ok" : "neutral"}>{rule.applied ? "Applied" : "Informational, not applied"}</Badge>
+                  </div>
+                  <p className="cap">{rule.note}</p>
+                  {rule.configurable_via ? (
+                    <p className="cap">
+                      Change with <code>{rule.configurable_via}</code>
+                    </p>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+            <p className="disclaimer">ESTIMATE, not tax advice.</p>
+            <p className="cap">{data.disclaimer}</p>
+          </Card>
+        </div>
+      </>
+    );
+  }
+  return <AppShell title="Tax">{body}</AppShell>;
 }

@@ -11,6 +11,7 @@
     "lint": "eslint src",
     "test": "vitest run",
     "e2e": "playwright test",
+    "screenshots": "node e2e/screenshots.mjs",
     "gen:api": "openapi-typescript ../docs/openapi.json -o src/api/schema.ts"
   },
   "dependencies": {

@@ -1,11 +1,11 @@
-import { Link } from "react-router-dom";
 import { AppShell } from "@/components/shell/AppShell";
+import { LinkButton } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/Card";
 
 export function NotFoundPage() {
   return (
-    <AppShell title="Not found">
-      <p>That page is not on the desk.</p>
-      <Link className="mt-3 inline-flex min-h-11 items-center underline" to="/">Back to Overview</Link>
+    <AppShell title="Not found" hero="title">
+      <EmptyState title="That page is not on the desk" body="The link may be old or mistyped." action={<LinkButton to="/">Back to Dashboard</LinkButton>} />
     </AppShell>
   );
 }

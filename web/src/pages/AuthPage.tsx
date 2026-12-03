@@ -45,16 +45,15 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   }
 
   return (
-    <main className="mx-auto grid min-h-screen max-w-sm content-center gap-4 p-6">
-      <h1 className="text-2xl font-semibold">Orbit Ledger</h1>
-      <p className="text-sm text-muted">
+    <main className="shell-narrow auth">
+      <h1>Orbit Ledger</h1>
+      <p className="muted">
         {registering ? "Create an account to keep your own private ledger." : "Sign in to your Orbit Ledger."}
       </p>
-      <form onSubmit={(event) => void submit(event)} className="space-y-3" noValidate>
-        <label className="block text-sm">
-          Email
+      <form onSubmit={(event) => void submit(event)} className="form-stack" noValidate>
+        <label className="field">
+          <span>Email</span>
           <input
-            className="mt-1 min-h-11 w-full rounded-md border border-line bg-bg px-3"
             type="email"
             name="email"
             autoComplete="email"
@@ -63,10 +62,9 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
             onChange={(event) => setEmail(event.target.value)}
           />
         </label>
-        <label className="block text-sm">
-          Password
+        <label className="field">
+          <span>Password</span>
           <input
-            className="mt-1 min-h-11 w-full rounded-md border border-line bg-bg px-3"
             type="password"
             name="password"
             autoComplete={registering ? "new-password" : "current-password"}
@@ -78,19 +76,19 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
           />
         </label>
         {registering ? (
-          <p id="password-hint" className="text-xs text-muted">At least {MIN_PASSWORD} characters.</p>
+          <p id="password-hint" className="muted">At least {MIN_PASSWORD} characters.</p>
         ) : null}
-        {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
-        <Button type="submit" className="w-full" disabled={busy || !email || !password}>
+        {error ? <p role="alert" className="neg">{error}</p> : null}
+        <Button type="submit"  disabled={busy || !email || !password}>
           {busy ? "Please wait…" : registering ? "Create account" : "Sign in"}
         </Button>
       </form>
       {registering ? (
-        <p className="text-sm">Already have an account? <Link className="underline" to="/login">Sign in</Link></p>
+        <p >Already have an account? <Link to="/login">Sign in</Link></p>
       ) : config.data?.allow_registration ? (
-        <p className="text-sm">New here? <Link className="underline" to="/signup">Create an account</Link></p>
+        <p >New here? <Link to="/signup">Create an account</Link></p>
       ) : null}
-      <p className="text-xs text-muted">Orbit Ledger never asks for private keys or exchange API secrets.</p>
+      <p className="muted">Orbit Ledger never asks for private keys or exchange API secrets.</p>
     </main>
   );
 }
