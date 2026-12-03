@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import type { APIRequestContext } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 const apiBase = "http://127.0.0.1:8000";
-const sample = (name: string) => resolve(__dirname, "../../sample-data", name);
+// This package is ESM, so __dirname does not exist here.
+const sample = (name: string) => fileURLToPath(new URL(`../../sample-data/${name}`, import.meta.url));
 
 async function loadDemo(request: APIRequestContext) {
   const load = await request.post(`${apiBase}/api/v1/demo/load`);
@@ -73,17 +74,36 @@ test("resolving an exception updates the match rate", async ({ page, request }) 
   await expect(page.getByTestId("match-rate")).not.toHaveText(before);
 });
 
+const SECOND_YEAR_CSV = [
+  "Date,Market,Side,Price (INR),Volume,Total (INR),Fee,Fee Currency",
+  "2025-05-01 10:00:00,BTC/INR,Buy,6000000,0.01,60000,60,INR",
+  "2025-06-01 10:00:00,BTC/INR,Sell,7000000,0.005,35000,35,INR",
+].join("\n");
+
 test("tax financial year switch", async ({ page, request }) => {
   await loadDemo(request);
+  // The sample data sits in one financial year, so add a sale in the next one.
+  const upload = await request.post(`${apiBase}/api/v1/imports`, {
+    multipart: { files: { name: "wazirx-fy2.csv", mimeType: "text/csv", buffer: Buffer.from(SECOND_YEAR_CSV) } },
+  });
+  expect(upload.ok()).toBeTruthy();
+  const { job_id: jobId } = await upload.json();
+  await expect
+    .poll(async () => (await (await request.get(`${apiBase}/api/v1/imports/${jobId}`)).json()).status, {
+      timeout: 60_000,
+    })
+    .toBe("done");
+
   await page.goto("/tax");
   const select = page.getByLabel("Financial year");
   await expect(select).toBeVisible();
   const options = await select.locator("option").allTextContents();
-  test.skip(options.length < 2, "sample data has a single financial year");
-  const first = await page.getByTestId("tax-total").textContent();
-  await select.selectOption({ label: options[options.length - 1] });
-  await expect(select).toHaveValue(options[options.length - 1]);
-  expect(first).not.toBeNull();
+  expect(options.length).toBeGreaterThanOrEqual(2);
+  const current = await select.inputValue();
+  const other = options.find((label) => label !== current) as string;
+  const before = ((await page.getByTestId("tax-total").textContent()) ?? "").trim();
+  await select.selectOption({ label: other });
+  await expect(page.getByTestId("tax-total")).not.toHaveText(before);
 });
 
 test("asset page shows purchase lots", async ({ page, request }) => {
