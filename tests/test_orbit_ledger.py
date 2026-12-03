@@ -30,6 +30,12 @@ def loaded(desk: TestClient) -> TestClient:
     return desk
 
 
+def _close(left: Decimal | str, right: Decimal | str, parts: int = 1) -> bool:
+    """Equal up to paise rounding. The engine rounds each sale, year and asset separately, so sums of
+    rounded parts can differ from a rounded whole by one paisa per part."""
+    return abs(Decimal(str(left)) - Decimal(str(right))) <= Decimal("0.01") * max(parts, 1)
+
+
 def _upload(files: list[tuple[str, bytes]]) -> list[tuple[str, tuple[str, bytes, str]]]:
     return [("files", (name, payload, "text/csv")) for name, payload in files]
 
@@ -155,7 +161,7 @@ def test_holdings_tax_matches_the_tax_report(loaded: TestClient) -> None:
     for year in tax["by_financial_year"]:
         held = loaded.get(f"{API}/holdings", params={"fy": year["financial_year"]}).json()
         total = sum((Decimal(item["estimated_tax_inr"]) for item in held["items"]), Decimal(0))
-        assert total == Decimal(year["estimated_tax_inr"])
+        assert _close(total, year["estimated_tax_inr"], len(held["items"]))
 
 
 # ---------- asset detail: FIFO lots ----------
@@ -176,13 +182,14 @@ def test_asset_detail_lots_and_sales_add_up(loaded: TestClient) -> None:
             assert sale["financial_year"].startswith("FY ")
             assert sale["lots"], "every sale names the lots it used"
             lot_cost = sum((Decimal(use["cost"]) for use in sale["lots"]), Decimal(0))
-            assert lot_cost == Decimal(sale["cost"])
-            assert Decimal(sale["proceeds"]) - Decimal(sale["cost"]) == Decimal(sale["gain"])
+            assert _close(lot_cost, sale["cost"], len(sale["lots"]))
+            assert _close(Decimal(sale["proceeds"]) - Decimal(sale["cost"]), sale["gain"], 2)
             total_gain += Decimal(sale["gain"])
         years = {row["financial_year"] for row in detail["tax_by_year"]}
         assert years == set(detail["financial_years"])
     # The detail pages describe the same sales as /tax, with nothing added or lost.
-    assert total_gain == Decimal(tax["totals"]["realized_gain_inr"])
+    sale_count = sum(row["sales_count"] for row in tax["by_asset_financial_year"])
+    assert _close(total_gain, tax["totals"]["realized_gain_inr"], sale_count)
 
 
 def test_asset_detail_is_case_insensitive_and_404s_for_unknown(loaded: TestClient) -> None:
@@ -247,8 +254,8 @@ def test_tax_keeps_its_shape_and_adds_per_asset_years(loaded: TestClient) -> Non
             if r["financial_year"] == year["financial_year"]
         ]
         assert rows
-        assert sum(Decimal(r["estimated_tax_inr"]) for r in rows) == Decimal(
-            year["estimated_tax_inr"]
+        assert _close(
+            sum(Decimal(r["estimated_tax_inr"]) for r in rows), year["estimated_tax_inr"], len(rows)
         )
         assert sum(r["sales_count"] for r in rows) == year["sales_count"]
 

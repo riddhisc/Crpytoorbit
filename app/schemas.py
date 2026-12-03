@@ -376,6 +376,7 @@ class AuditEvent(APIModel):
     from_status: str | None
     to_status: str
     note: str | None
+    reason_code: str | None = None
     actor: str
     created_at: datetime
 
