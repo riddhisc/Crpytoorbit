@@ -82,7 +82,7 @@ export function DashboardPage() {
     const h = holdings.data;
     if (s.total_records === 0 && h.items.length === 0) {
       body = (
-        <Card wide>
+        <Card wide className="empty-card">
           <EmptyState
             title="Your ledger is empty"
             body="Import an exchange CSV or wallet export to see your match rate and tax estimate, or explore with sample data."

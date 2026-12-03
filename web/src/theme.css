@@ -41,6 +41,9 @@
   --card-shadow: 0 14px 34px -22px rgba(17, 17, 17, 0.25);
 
   --r: 20px;
+  /* Black margin around the shell. The shell's min-height subtracts it twice so the page never scrolls just for the margin. */
+  --page-pad: clamp(8px, 1.5vw, 24px);
+  --shell-pad: clamp(20px, 3vw, 48px);
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   color-scheme: light;
 }
@@ -63,7 +66,9 @@ body {
   background: var(--page);
   font-family: var(--font);
   color: var(--ink);
-  padding: clamp(8px, 3vw, 40px);
+  min-height: 100vh;
+  padding: var(--page-pad);
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 button {
@@ -116,13 +121,13 @@ a {
 /* ---------- Shell ---------- */
 .shell {
   position: relative;
-  max-width: 1280px;
+  max-width: 1600px;
   margin: 0 auto;
-  min-height: 90vh;
+  min-height: calc(100vh - 2 * var(--page-pad));
   background: var(--bg);
   border-radius: var(--r);
   overflow: hidden;
-  padding: clamp(18px, 3.4vw, 44px);
+  padding: var(--shell-pad);
 }
 .shell::before {
   content: "";
@@ -139,7 +144,7 @@ a {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.35;
+  opacity: 0.15;
   mix-blend-mode: multiply;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
@@ -160,8 +165,7 @@ main:focus {
 .topnav {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 12px 24px;
   flex-wrap: wrap;
 }
 .logo {
@@ -173,25 +177,28 @@ main:focus {
   letter-spacing: -0.02em;
   text-decoration: none;
 }
+/* .links only groups the markup; its two children sit directly in the flex row so the page links
+   can take the middle and the actions the right edge. */
 .links {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: clamp(12px, 2vw, 30px);
+  display: contents;
   font-size: 15px;
-  flex-wrap: wrap;
 }
 .links-main {
   display: flex;
   align-items: center;
-  gap: clamp(12px, 2vw, 30px);
+  gap: 24px;
   list-style: none;
   padding: 0;
+  margin-inline: auto;
 }
 .links-actions {
   display: flex;
   align-items: center;
-  gap: clamp(10px, 1.6vw, 22px);
+  gap: 24px;
+  margin-left: auto;
+}
+.links-main + .links-actions {
+  margin-left: 0;
 }
 .links a,
 .links button {
@@ -207,9 +214,43 @@ main:focus {
 .links a[aria-current] {
   font-weight: 600;
 }
-.links .cta {
-  color: var(--ink);
+.icon-btn,
+.avatar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.icon-btn:hover,
+.icon-btn[aria-pressed="true"] {
+  background: var(--chip-bg);
+}
+.links .avatar-btn {
+  background: var(--ink);
+  color: #fff;
+  font-size: 14px;
   font-weight: 600;
+}
+.links .avatar-btn:hover {
+  color: #fff;
+  opacity: 0.85;
+}
+.links .cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 20px;
+  border-radius: 99px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.links .cta:hover {
+  color: #fff;
+  opacity: 0.85;
 }
 .menu-btn {
   display: none;
@@ -255,16 +296,17 @@ main:focus {
 .hero {
   display: flex;
   align-items: flex-end;
+  align-items: last baseline; /* tabs sit on the heading's baseline where supported; flex-end otherwise */
   justify-content: space-between;
-  gap: 24px;
+  gap: 12px 24px;
   flex-wrap: wrap;
-  margin: clamp(34px, 7vw, 84px) 0 28px;
+  margin: clamp(28px, 5vw, 72px) 0 clamp(20px, 3vw, 36px);
 }
 .hero.compact {
   margin: clamp(24px, 4vw, 48px) 0 24px;
 }
 .stepper {
-  font-size: clamp(40px, 7vw, 68px);
+  font-size: clamp(36px, 5.5vw, 64px);
   font-weight: 700;
   letter-spacing: -0.045em;
   line-height: 1;
@@ -312,11 +354,11 @@ main:focus {
 .grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 18px;
+  gap: 20px;
 }
 .stack {
   display: grid;
-  gap: 18px;
+  gap: 20px;
 }
 .card {
   background: var(--card);
@@ -422,7 +464,7 @@ main:focus {
   grid-template-columns: 1.1fr 1fr;
   gap: 24px;
   align-items: center;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
 }
 .status .sentence {
   font-size: 15px;
@@ -633,6 +675,31 @@ textarea {
 }
 .empty .cta-row {
   justify-content: center;
+}
+.card.empty-card {
+  min-height: 320px;
+  padding: clamp(24px, 5vw, 48px);
+  align-items: center;
+  justify-content: center;
+}
+.empty-card .empty {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.empty-card .empty h2 {
+  font-size: 24px;
+  margin-bottom: 12px;
+}
+.empty-card .empty p {
+  max-width: 56ch;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.empty-card .cta-row {
+  gap: 16px;
+  margin-top: 24px;
 }
 .pager {
   display: flex;
@@ -1073,6 +1140,13 @@ details summary {
   }
   .links {
     font-size: 14px;
+  }
+  .links-actions {
+    gap: 12px;
+    margin-left: 0;
+  }
+  .links .cta {
+    padding: 0 16px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
