@@ -1,75 +1,69 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { useUi } from "@/stores/ui";
 import { loadSampleData } from "@/lib/sample";
-import { useQueryClient } from "@tanstack/react-query";
+import { refreshDesk } from "@/lib/queries";
+import { Modal } from "@/components/ui/Panel";
 
-const actions = [
-  { id: "overview", label: "Go to Overview", to: "/" },
-  { id: "exceptions", label: "Go to Exceptions", to: "/exceptions" },
+type Action = { id: string; label: string; to?: string };
+
+const ACTIONS: Action[] = [
+  { id: "dashboard", label: "Go to Dashboard", to: "/" },
+  { id: "reconcile", label: "Go to Reconcile", to: "/exceptions" },
   { id: "ledger", label: "Go to Ledger", to: "/ledger" },
   { id: "tax", label: "Go to Tax", to: "/tax" },
-  { id: "import", label: "Go to Import", to: "/import" },
-  { id: "high", label: "Filter high severity exceptions", to: "/exceptions?severity=high&status=open" },
+  { id: "connections", label: "Go to Connections", to: "/connections" },
+  { id: "import", label: "Import records" },
+  { id: "high", label: "Show high severity exceptions", to: "/exceptions?severity=high&status=open" },
   { id: "export", label: "Export exceptions CSV", to: "/api/v1/export/exceptions.csv" },
+  { id: "sample", label: "Load sample data" },
 ];
 
 export function CommandPalette() {
   const open = useUi((state) => state.palette);
   const setOpen = useUi((state) => state.setPalette);
+  const openImport = useUi((state) => state.openImport);
+  const toast = useUi((state) => state.pushToast);
   const [query, setQuery] = useState("");
   const navigate = useNavigate();
   const client = useQueryClient();
-  const filtered = useMemo(() => actions.filter((action) => action.label.toLowerCase().includes(query.toLowerCase())), [query]);
+  const filtered = useMemo(() => ACTIONS.filter((action) => action.label.toLowerCase().includes(query.toLowerCase())), [query]);
 
   useEffect(() => {
     if (!open) setQuery("");
   }, [open]);
 
-  if (!open) return null;
+  async function run(action: Action) {
+    setOpen(false);
+    if (action.id === "export" && action.to) {
+      window.location.href = action.to;
+    } else if (action.id === "import") {
+      openImport();
+    } else if (action.id === "sample") {
+      if (await loadSampleData()) {
+        await refreshDesk(client);
+        toast("Sample data loaded. Review the exceptions.");
+        navigate("/exceptions");
+      }
+    } else if (action.to) {
+      navigate(action.to);
+    }
+  }
+
   return (
-    <div className="fixed inset-0 z-50 grid place-items-start bg-black/40 p-4 pt-24" role="dialog" aria-label="Command palette">
-      <div className="mx-auto w-full max-w-lg rounded-lg border border-line bg-surface p-3 shadow-soft">
-        <input autoFocus aria-label="Command" className="min-h-11 w-full rounded-md border border-line bg-bg px-3" value={query} onChange={(event) => setQuery(event.target.value)} />
-        <ul className="mt-2">
-          {filtered.map((action) => (
-            <li key={action.id}>
-              <button
-                className="min-h-11 w-full rounded-md px-2 text-left text-sm hover:bg-raised"
-                onClick={() => {
-                  if (action.id === "export") {
-                    window.location.href = action.to;
-                  } else if (action.id === "sample") {
-                    void loadSampleData().then((ok) => { if (ok) void client.invalidateQueries(); });
-                  } else {
-                    navigate(action.to);
-                  }
-                  setOpen(false);
-                }}
-              >
-                {action.label}
-              </button>
-            </li>
-          ))}
-          <li>
-            <button
-              className="min-h-11 w-full rounded-md px-2 text-left text-sm"
-              onClick={() => {
-                void loadSampleData().then((ok) => {
-                  if (ok) {
-                    void client.invalidateQueries();
-                    navigate("/exceptions");
-                  }
-                  setOpen(false);
-                });
-              }}
-            >
-              Load sample data
+    <Modal open={open} onOpenChange={setOpen} title="Quick actions" description="Type to filter, then pick an action.">
+      <input aria-label="Command" placeholder="Type a command" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <ul className="palette-list">
+        {filtered.map((action) => (
+          <li key={action.id}>
+            <button type="button" onClick={() => void run(action)}>
+              {action.label}
             </button>
           </li>
-        </ul>
-        <button className="mt-2 min-h-11 text-sm" onClick={() => setOpen(false)}>Close</button>
-      </div>
-    </div>
+        ))}
+      </ul>
+      {filtered.length === 0 ? <p className="cap">No matching action. Try &quot;tax&quot; or &quot;import&quot;.</p> : null}
+    </Modal>
   );
 }
