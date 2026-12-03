@@ -1,6 +1,9 @@
 """Sign up, sign in, sign out, and delete your account."""
 
-from fastapi import APIRouter, Request, Response
+import secrets
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter, BackgroundTasks, Request, Response
 from pydantic import BaseModel, Field
 from sqlmodel import select
 
@@ -14,6 +17,7 @@ from app.auth import (
     normalize_email,
     origin_allowed,
     start_session,
+    token_hash,
     validate_credentials,
     verify_password,
 )
@@ -21,7 +25,8 @@ from app.config import Settings, get_settings
 from app.deps import AppSettings, SystemSession
 from app.errors import AppError
 from app.limiter import limiter
-from app.models import User
+from app.mailer import send_reset_email
+from app.models import PasswordReset, User, utcnow
 from app.tenancy import purge_tenant
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
@@ -33,6 +38,15 @@ class Credentials(BaseModel):
 
 
 class DeleteAccount(BaseModel):
+    password: str = Field(max_length=256)
+
+
+class ForgotPassword(BaseModel):
+    email: str = Field(max_length=254)
+
+
+class ResetPassword(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
     password: str = Field(max_length=256)
 
 
@@ -131,6 +145,78 @@ def login(
     return Me(email=user.email, auth_required=True)
 
 
+@router.post("/forgot-password", status_code=202, summary="Email a password reset link")
+@limiter.limit(lambda: get_settings().auth_rate_limit)
+def forgot_password(
+    request: Request,
+    body: ForgotPassword,
+    background: BackgroundTasks,
+    session: SystemSession,
+    settings: AppSettings,
+) -> dict[str, str]:
+    """Always answers the same way, so the form cannot be used to find out who has an account."""
+    _guard_origin(request, settings)
+    if not settings.auth_required:
+        raise AppError(404, "NOT_FOUND", "Accounts are not used in single-user mode.")
+    user = session.exec(select(User).where(User.email == normalize_email(body.email))).first()
+    if user is not None and user.is_active:
+        for old in session.exec(
+            select(PasswordReset).where(
+                PasswordReset.user_id == user.id,
+                PasswordReset.used_at == None,  # noqa: E711
+            )
+        ).all():
+            session.delete(old)
+        token = secrets.token_urlsafe(32)
+        session.add(
+            PasswordReset(
+                token_hash=token_hash(token),
+                user_id=user.id,
+                expires_at=utcnow() + timedelta(minutes=settings.password_reset_minutes),
+            )
+        )
+        session.commit()
+        base = (settings.public_base_url or str(request.base_url)).rstrip("/")
+        background.add_task(
+            send_reset_email, settings, user.email, f"{base}/reset-password?token={token}"
+        )
+    return {"message": "If an account exists for that email, a reset link is on its way."}
+
+
+@router.post("/reset-password", status_code=204, summary="Choose a new password from a reset link")
+@limiter.limit(lambda: get_settings().auth_rate_limit)
+def reset_password(
+    request: Request,
+    response: Response,
+    body: ResetPassword,
+    session: SystemSession,
+    settings: AppSettings,
+) -> Response:
+    _guard_origin(request, settings)
+    if not settings.auth_required:
+        raise AppError(404, "NOT_FOUND", "Accounts are not used in single-user mode.")
+    invalid = AppError(400, "INVALID_TOKEN", "This reset link is invalid or has expired.")
+    row = session.get(PasswordReset, token_hash(body.token))
+    if row is None or row.used_at is not None:
+        raise invalid
+    expires = row.expires_at if row.expires_at.tzinfo else row.expires_at.replace(tzinfo=UTC)
+    if expires <= datetime.now(UTC):
+        raise invalid
+    user = session.get(User, row.user_id)
+    if user is None or not user.is_active:
+        raise invalid
+    validate_credentials(user.email, body.password)
+    user.password_hash = hash_password(body.password)
+    row.used_at = utcnow()
+    session.add(user)
+    session.add(row)
+    session.commit()
+    # Anyone signed in with the old password is signed out.
+    end_all_sessions(session, user.id)
+    response.status_code = 204
+    return response
+
+
 @router.post("/logout", status_code=204, summary="Sign out")
 def logout(
     request: Request, response: Response, session: SystemSession, settings: AppSettings
@@ -165,6 +251,8 @@ def delete_account(
     if not verify_password(body.password, user.password_hash):
         raise AppError(401, "INVALID_CREDENTIALS", "Incorrect password.")
     purge_tenant(session, user.id)
+    for reset in session.exec(select(PasswordReset).where(PasswordReset.user_id == user.id)).all():
+        session.delete(reset)
     end_all_sessions(session, user.id)
     session.delete(user)
     session.commit()

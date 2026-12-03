@@ -215,3 +215,83 @@ def test_deleting_an_account_removes_its_data(client: TestClient, auth_on: None)
     assert browser.get("/api/v1/summary").status_code == 401
     login = _browser(client).post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
     assert login.status_code == 401
+
+
+def test_password_reset_flow(
+    client: TestClient, auth_on: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        "app.routers.auth.send_reset_email", lambda _settings, to, link: sent.append((to, link))
+    )
+    browser = _browser(client)
+    email = _sign_up(browser)
+    assert browser.post("/api/v1/auth/logout").status_code == 204
+
+    asked = browser.post("/api/v1/auth/forgot-password", json={"email": email.upper()})
+    assert asked.status_code == 202
+    unknown = browser.post("/api/v1/auth/forgot-password", json={"email": _email()})
+    assert unknown.status_code == 202 and unknown.json() == asked.json()
+    assert len(sent) == 1 and sent[0][0] == email
+    token = sent[0][1].split("token=")[1]
+
+    weak = browser.post("/api/v1/auth/reset-password", json={"token": token, "password": "short"})
+    assert weak.status_code == 422
+    new_password = "a brand new passphrase"
+    done = browser.post(
+        "/api/v1/auth/reset-password", json={"token": token, "password": new_password}
+    )
+    assert done.status_code == 204
+
+    reuse = browser.post(
+        "/api/v1/auth/reset-password", json={"token": token, "password": "another passphrase"}
+    )
+    assert reuse.status_code == 400
+    assert reuse.json()["error"]["code"] == "INVALID_TOKEN"
+    old = browser.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
+    assert old.status_code == 401
+    new = browser.post("/api/v1/auth/login", json={"email": email, "password": new_password})
+    assert new.status_code == 200
+
+
+def test_password_reset_rejects_bad_and_expired_links(
+    client: TestClient, auth_on: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[str] = []
+    monkeypatch.setattr(
+        "app.routers.auth.send_reset_email", lambda _settings, _to, link: sent.append(link)
+    )
+    browser = _browser(client)
+    email = _sign_up(browser)
+    bogus = browser.post(
+        "/api/v1/auth/reset-password", json={"token": "x" * 40, "password": PASSWORD}
+    )
+    assert bogus.status_code == 400
+
+    browser.post("/api/v1/auth/forgot-password", json={"email": email})
+    token = sent[-1].split("token=")[1]
+    with system_session() as session:
+        session.execute(text("UPDATE password_reset SET expires_at = '2000-01-01 00:00:00'"))
+        session.commit()
+    expired = browser.post(
+        "/api/v1/auth/reset-password", json={"token": token, "password": PASSWORD}
+    )
+    assert expired.status_code == 400
+
+
+def test_password_reset_signs_out_other_devices(
+    client: TestClient, auth_on: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[str] = []
+    monkeypatch.setattr(
+        "app.routers.auth.send_reset_email", lambda _settings, _to, link: sent.append(link)
+    )
+    laptop = _browser(client)
+    email = _sign_up(laptop)
+    assert laptop.get("/api/v1/summary").status_code == 200
+    _browser(client).post("/api/v1/auth/forgot-password", json={"email": email})
+    token = sent[-1].split("token=")[1]
+    _browser(client).post(
+        "/api/v1/auth/reset-password", json={"token": token, "password": "a brand new passphrase"}
+    )
+    assert laptop.get("/api/v1/summary").status_code == 401
