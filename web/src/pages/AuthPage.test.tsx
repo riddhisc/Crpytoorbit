@@ -60,4 +60,15 @@ describe("AuthPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("at least 10 characters");
     expect(register).not.toHaveBeenCalled();
   });
+
+  it("shows and hides the password", async () => {
+    const user = userEvent.setup();
+    renderPage("login");
+    const input = screen.getByLabelText("Password");
+    expect(input).toHaveAttribute("type", "password");
+    await user.click(screen.getByRole("button", { name: "Show password" }));
+    expect(input).toHaveAttribute("type", "text");
+    await user.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(input).toHaveAttribute("type", "password");
+  });
 });

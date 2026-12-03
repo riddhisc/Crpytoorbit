@@ -1164,3 +1164,7 @@ details summary {
 .auth h1 { margin: 0; font-size: 28px; }
 .auth a { color: var(--ink); text-decoration: underline; }
 .rawjson { max-height: 320px; overflow: auto; font-size: 12px; background: var(--chip-bg); padding: 12px; border-radius: 12px; }
+.pw-wrap { position: relative; display: block; }
+.pw-wrap input { padding-right: 48px; }
+.pw-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--muted); }
+.pw-toggle:hover, .pw-toggle[aria-pressed="true"] { color: var(--ink); background: var(--chip-bg); }
