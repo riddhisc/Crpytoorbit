@@ -32,3 +32,20 @@ because changing them in code would break links, deploys, or integrations.
 - [ ] Regenerate the README screenshots: `cd web && npm run screenshots`.
 - [ ] Decide whether to add cess, surcharge and a loss-offset switch to the tax engine
       (see `docs/tax-rules.md`).
+
+## Password reset email (manual setup)
+
+"Forgot password?" is built, but no email leaves the server until you give it a mail account. Set these
+environment variables on Render (service, Environment):
+
+| Variable | Example |
+| --- | --- |
+| `PUBLIC_BASE_URL` | `https://crypto-orbit.onrender.com` (used to build the link in the email) |
+| `SMTP_HOST` / `SMTP_PORT` | `smtp-relay.brevo.com` / `587` (STARTTLS) |
+| `SMTP_USER` / `SMTP_PASSWORD` | the credentials your mail provider gives you |
+| `SMTP_FROM` | `Orbit Ledger <no-reply@your-domain>` |
+
+Stop-gap while there is no mail account: set `PASSWORD_RESET_LOG_LINKS=true`. The reset link is then written
+to the Render log (search for `password_reset_link`). Anyone who can read the log can reset any account, so
+turn it off once email works. Links last 30 minutes (`PASSWORD_RESET_MINUTES`), work once, and sign the
+account out everywhere when used. Migration `0004_password_reset` adds the table.
