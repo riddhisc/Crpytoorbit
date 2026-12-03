@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const apiBase = "http://127.0.0.1:8000";
-const out = (name: string) => resolve(__dirname, "../../docs/images", name);
+const out = (name: string) => fileURLToPath(new URL(`../../docs/images/${name}`, import.meta.url));
 
 test.skip(process.env.SCREENSHOTS !== "1", "set SCREENSHOTS=1 to regenerate docs/images");
 test.use({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
