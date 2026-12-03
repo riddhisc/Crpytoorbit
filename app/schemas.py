@@ -472,6 +472,12 @@ class ReadyOut(APIModel):
     revision: str
 
 
+class DemoStatus(APIModel):
+    """Whether the bundled sample files are part of this desk's data."""
+
+    loaded: bool
+
+
 class DemoResult(APIModel):
     job_id: str
     files: list[ImportFileStatus]

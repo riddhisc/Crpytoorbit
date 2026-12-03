@@ -1262,3 +1262,6 @@ details summary {
 .pw-wrap input { padding-right: 48px; }
 .pw-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: var(--muted); }
 .pw-toggle:hover, .pw-toggle[aria-pressed="true"] { color: var(--ink); background: var(--chip-bg); }
+.banner { display: flex; align-items: center; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; background: var(--card); border-radius: var(--r); padding: 14px 20px; margin-bottom: 20px; box-shadow: var(--card-shadow); font-size: 14px; line-height: 1.45; }
+.banner p { max-width: 70ch; }
+.grid.starter { margin-top: 20px; }

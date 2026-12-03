@@ -578,3 +578,11 @@ def test_snapshots_are_tenant_scoped_models() -> None:
     from app.tenancy import TENANT_MODELS
 
     assert MatchSnapshot in TENANT_MODELS
+
+
+def test_demo_status_follows_load_and_reset(desk: TestClient) -> None:
+    assert desk.get(f"{API}/demo/status").json() == {"loaded": False}
+    assert desk.post(f"{API}/demo/load").status_code == 200
+    assert desk.get(f"{API}/demo/status").json() == {"loaded": True}
+    assert desk.post(f"{API}/reset").status_code == 200
+    assert desk.get(f"{API}/demo/status").json() == {"loaded": False}

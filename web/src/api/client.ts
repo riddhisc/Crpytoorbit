@@ -412,6 +412,7 @@ export const api = {
   issues: (signal?: AbortSignal) => request<Page<ImportIssue>>("/api/v1/import-issues?page_size=200", { signal }),
   audit: (signal?: AbortSignal) => request<Page<AuditEvent>>("/api/v1/audit-log?page_size=100", { signal }),
   loadDemo: () => request<{ job_id: string; open_exceptions: number }>("/api/v1/demo/load", { method: "POST" }),
+  demoStatus: (signal?: AbortSignal) => request<{ loaded: boolean }>("/api/v1/demo/status", { signal }),
   reset: () => request<{ status: string }>("/api/v1/reset", { method: "POST" }),
   previewImport: (files: File[]) => postFiles<ImportPreview>("/api/v1/imports/preview", files),
   upload: (files: File[]) => postFiles<{ job_id: string }>("/api/v1/imports", files),
