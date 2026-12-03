@@ -42,7 +42,7 @@
 
   --r: 20px;
   /* Black margin around the shell. The shell's min-height subtracts it twice so the page never scrolls just for the margin. */
-  --page-pad: clamp(8px, 1.5vw, 24px);
+  --page-pad: 0px;
   --shell-pad: clamp(20px, 3vw, 48px);
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   color-scheme: light;
@@ -63,7 +63,7 @@ body,
   min-height: 100%;
 }
 body {
-  background: var(--page);
+  background: var(--bg);
   font-family: var(--font);
   color: var(--ink);
   min-height: 100vh;
@@ -121,13 +121,12 @@ a {
 /* ---------- Shell ---------- */
 .shell {
   position: relative;
-  max-width: 1600px;
-  margin: 0 auto;
-  min-height: calc(100vh - 2 * var(--page-pad));
+  min-height: 100vh;
   background: var(--bg);
-  border-radius: var(--r);
   overflow: hidden;
   padding: var(--shell-pad);
+  /* Full-width page; on very wide screens the content stays in a 1440px column in the middle. */
+  padding-inline: max(var(--shell-pad), calc((100% - 1440px) / 2));
 }
 .shell::before {
   content: "";
@@ -152,10 +151,16 @@ a {
   position: relative;
   z-index: 1;
 }
+/* The nav comes first in the page, so without this the hero below paints over its dropdown menus. */
+.shell > .topnav {
+  z-index: 20;
+}
 .shell-narrow {
   max-width: 440px;
   min-height: 0;
-  margin-top: clamp(24px, 10vh, 120px);
+  margin: clamp(24px, 10vh, 120px) auto 0;
+  padding-inline: var(--shell-pad);
+  border-radius: var(--r);
 }
 main:focus {
   outline: none;
@@ -1165,11 +1170,8 @@ details summary {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   gap: clamp(16px, 3vw, 48px);
-  max-width: 1600px;
-  margin: 0 auto;
-  min-height: calc(100vh - 2 * var(--page-pad));
+  min-height: 100vh;
   background: var(--bg);
-  border-radius: var(--r);
   overflow: hidden;
   padding: clamp(12px, 2vw, 28px);
 }
