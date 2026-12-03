@@ -8,7 +8,7 @@ import { STEP_LABELS, STEP_ROUTES, activeSection, hotStep, type Step } from "@/l
 import { Toasts } from "@/components/ui/Toast";
 import { Tabs } from "@/components/ui/Tabs";
 import { PrivacyToggle } from "@/components/ui/PrivacyBlur";
-import { LogoMark } from "@/components/ui/icons";
+import { LogoMark, UserIcon } from "@/components/ui/icons";
 import { CommandPalette } from "@/features/command/CommandPalette";
 import { ImportPanel } from "@/features/import/ImportPanel";
 
@@ -41,6 +41,7 @@ function AccountMenu() {
   const client = useQueryClient();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const initial = session.data?.email?.trim().charAt(0).toUpperCase() || null;
 
   useEffect(() => setOpen(false), [pathname]);
 
@@ -75,8 +76,17 @@ function AccountMenu() {
 
   return (
     <div className="account" ref={wrapper}>
-      <button ref={button} type="button" aria-expanded={open} aria-controls="account-menu" onClick={() => setOpen(!open)}>
-        Account
+      <button
+        ref={button}
+        type="button"
+        className="avatar-btn"
+        aria-label="Account"
+        title="Account"
+        aria-expanded={open}
+        aria-controls="account-menu"
+        onClick={() => setOpen(!open)}
+      >
+        {initial ?? <UserIcon />}
       </button>
       {open ? (
         <div className="menu" id="account-menu">
