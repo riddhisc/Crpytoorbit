@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/client";
 import { Button } from "@/components/ui/Button";
+import { EyeIcon } from "@/components/ui/icons";
 
 const MIN_PASSWORD = 10;
 
@@ -16,6 +17,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const registering = mode === "register";
   const from = (location.state as { from?: string } | null)?.from;
 
@@ -64,16 +66,28 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         </label>
         <label className="field">
           <span>Password</span>
-          <input
-            type="password"
-            name="password"
-            autoComplete={registering ? "new-password" : "current-password"}
-            required
-            minLength={registering ? MIN_PASSWORD : undefined}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            aria-describedby={registering ? "password-hint" : undefined}
-          />
+          <span className="pw-wrap">
+            <input
+              type={showPassword ? "text" : "password"}
+              name="password"
+              autoComplete={registering ? "new-password" : "current-password"}
+              required
+              minLength={registering ? MIN_PASSWORD : undefined}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              aria-describedby={registering ? "password-hint" : undefined}
+            />
+            <button
+              type="button"
+              className="pw-toggle"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              title={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword(!showPassword)}
+            >
+              <EyeIcon off={showPassword} />
+            </button>
+          </span>
         </label>
         {registering ? (
           <p id="password-hint" className="muted">At least {MIN_PASSWORD} characters.</p>
