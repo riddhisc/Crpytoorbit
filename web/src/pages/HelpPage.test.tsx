@@ -17,6 +17,16 @@ describe("HelpPage", () => {
     expect(screen.getByText("I forgot my password.")).toBeInTheDocument();
     expect(screen.queryByText("What is an exception?")).toBeNull();
   });
+  it("filters by topic from the side list", async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><HelpPage /></MemoryRouter>);
+    await user.click(screen.getByRole("button", { name: /^Tax/ }));
+    expect(screen.getByRole("button", { name: /^Tax/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("What is the TDS amount?")).toBeInTheDocument();
+    expect(screen.queryByText("What is an exception?")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^All questions/ }));
+    expect(screen.getByText("What is an exception?")).toBeInTheDocument();
+  });
   it("says so when nothing matches", async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><HelpPage /></MemoryRouter>);

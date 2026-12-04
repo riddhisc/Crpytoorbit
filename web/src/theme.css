@@ -1522,51 +1522,104 @@ details summary {
 }
 
 /* ---------- Help ---------- */
+/* Full width: a sticky search-and-topics panel on the left, every answer on the right. */
 .help-layout {
   display: grid;
-  gap: 20px;
-  max-width: 900px;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
 }
-.card.help-intro,
-.card.help-topic,
-.card.help-none {
+.card.help-side {
   min-height: 0;
-  padding: 28px;
-}
-.help-intro h2,
-.help-none h2 {
-  margin: 0;
-}
-.help-intro p,
-.help-none p {
-  margin: 6px 0 0;
-  color: var(--muted);
-  font-size: 15px;
-  line-height: 1.5;
-}
-.help-search {
-  display: block;
-  margin-top: 18px;
+  padding: 20px;
+  position: sticky;
+  top: 16px;
+  gap: 18px;
 }
 .help-search input {
   width: 100%;
-  min-height: 48px;
+  min-height: 46px;
   padding: 0 18px;
   border-radius: 99px;
-  border: 1px solid var(--line, #d8d8dc);
+  border: 1px solid var(--chip-bg);
   background: #fff;
   font-size: 15px;
 }
-.help-shortcuts {
-  margin-top: 16px;
+.help-search input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
-.help-topic h2 {
-  margin: 0 0 8px;
+.help-topics {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.help-topics button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink);
+  text-align: left;
+}
+.help-topics button:hover {
+  background: var(--chip-bg);
+}
+.help-topics button[aria-pressed="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+.help-count {
+  font-size: 12px;
+  opacity: 0.65;
+}
+.help-side-foot {
+  border-top: 1px solid var(--chip-bg);
+  padding-top: 16px;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.help-side-foot p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.help-main {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.card.help-card,
+.card.help-none {
+  min-height: 0;
+  padding: 24px 32px 12px;
+}
+.card.help-none {
+  padding: 32px;
+}
+.help-card h2 {
+  margin: 0 0 6px;
+}
+.help-none h2 {
+  margin: 0;
+}
+.help-none p {
+  margin: 6px 0 0;
+  color: var(--muted);
 }
 .help-item {
   border-top: 1px solid var(--chip-bg);
 }
-.help-item:first-child {
+.help-card h2 + .help-item {
   border-top: 0;
 }
 .help-item summary {
@@ -1574,8 +1627,8 @@ details summary {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px 0;
-  font-size: 16px;
+  padding: 18px 0;
+  font-size: 17px;
   font-weight: 600;
   cursor: pointer;
   list-style: none;
@@ -1586,8 +1639,8 @@ details summary {
 .help-item summary::after {
   content: "+";
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   background: var(--chip-bg);
   display: grid;
@@ -1604,15 +1657,33 @@ details summary {
   border-radius: 8px;
 }
 .help-answer {
-  padding: 0 44px 18px 0;
+  padding: 0 0 20px;
+  max-width: 78ch;
 }
 .help-answer p {
   margin: 0 0 10px;
   font-size: 15px;
-  line-height: 1.6;
-  color: var(--ink);
+  line-height: 1.65;
 }
 .help-foot {
   font-size: 13px;
-  margin: 4px 4px 0;
+  margin: 0 4px 24px;
+}
+@media (max-width: 900px) {
+  .help-layout {
+    grid-template-columns: 1fr;
+  }
+  .card.help-side {
+    position: static;
+  }
+  .help-topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .help-topics button {
+    min-height: 38px;
+    border-radius: 99px;
+    background: var(--chip-bg);
+  }
 }
