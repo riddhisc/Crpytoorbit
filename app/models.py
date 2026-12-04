@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
 
-from sqlalchemy import JSON, Column, Index, Numeric
+from sqlalchemy import JSON, Column, Index, LargeBinary, Numeric
 from sqlmodel import Field, SQLModel
 
 MONEY = Numeric(38, 18)
@@ -234,6 +234,10 @@ class User(SQLModel, table=True):
     password_hash: str
     is_active: bool = True
     created_at: datetime = Field(default_factory=utcnow)
+    display_name: str | None = Field(default=None, max_length=80)
+    avatar_mime: str | None = None
+    avatar_data: bytes | None = Field(default=None, sa_column=Column(LargeBinary, nullable=True))
+    avatar_updated_at: datetime | None = None
 
 
 class PasswordReset(SQLModel, table=True):
