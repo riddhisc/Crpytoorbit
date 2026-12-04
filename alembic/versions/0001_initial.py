@@ -7,9 +7,8 @@ Indexes:
 """
 
 from alembic import op
-from sqlmodel import SQLModel
-
 from app import models  # noqa: F401
+from sqlmodel import SQLModel
 
 revision = "0001_initial"
 down_revision = None

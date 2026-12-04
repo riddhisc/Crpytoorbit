@@ -19,6 +19,7 @@ from app.parsing import dec_str
 from app.reconcile.matcher import match_transfers, tx_id
 from app.reconcile.rules import ExceptionDraft, build_exceptions
 from app.repositories.analytics import running_balances
+from app.services.snapshots import record_snapshot
 from app.services.webhooks import dispatch_new_high
 
 logger = get_logger("reconcile")
@@ -137,6 +138,7 @@ def reconcile(session: Session) -> dict[str, int]:
     open_count = len(
         list(session.exec(select(ExceptionRecord).where(ExceptionRecord.status == "open")).all())
     )
+    record_snapshot(session)
     return {"matches": len(matches), "open_exceptions": open_count}
 
 

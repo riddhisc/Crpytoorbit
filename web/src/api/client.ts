@@ -2,7 +2,12 @@ export type Page<T> = { items: T[]; total: number; page: number; page_size: numb
 
 export type Summary = {
   total_tx: number;
+  /** Transfer-based match rate. Shown as a secondary detail. */
   matched_pct: string;
+  /** Headline match rate: 100 minus the share of imported records tied up in open exceptions. */
+  records_matched_pct: string;
+  total_records: number;
+  records_in_open_exceptions: number;
   open_exceptions: number;
   value_at_risk_inr: string;
   by_type: Record<string, number>;
@@ -23,7 +28,28 @@ export type ExceptionItem = {
   suggested_fix: string;
   status: string;
   resolution_note: string | null;
+  reason_code: string | null;
+  resolved_at?: string | null;
   fingerprint: string;
+};
+
+export type ResolutionOption = {
+  code: string;
+  label: string;
+  status: "resolved" | "ignored";
+  /** Plain-language description of what choosing this does and does not change. */
+  effect: string;
+  changes_ledger: boolean;
+};
+
+export type HistoryEvent = {
+  id: string;
+  from_status: string | null;
+  to_status: string;
+  note: string | null;
+  reason_code?: string | null;
+  actor: string;
+  created_at: string;
 };
 
 export type EvidenceRow = {
@@ -42,8 +68,9 @@ export type EvidenceRow = {
 
 export type ExceptionDetail = ExceptionItem & {
   evidence: EvidenceRow[];
-  history: { id: string; from_status: string | null; to_status: string; note: string | null; actor: string; created_at: string }[];
+  history: HistoryEvent[];
   details: Record<string, unknown>;
+  resolution_options: ResolutionOption[];
 };
 
 export type LedgerRow = {
@@ -102,7 +129,146 @@ export type TaxResponse = {
   tds_rate_pct: string;
   fees_as_cost: boolean;
   disclaimer: string;
+  by_asset_financial_year: TaxAssetYear[];
+  open_exceptions_affecting_estimate: number;
+  open_exceptions_by_asset: Record<string, number>;
+  rules: TaxRule[];
+  selected_year: TaxYearSelection | null;
 };
+
+export type TaxAssetYear = {
+  asset: string;
+  financial_year: string;
+  sales_count: number;
+  proceeds_inr: string;
+  realized_gain_inr: string;
+  taxable_gain_inr: string;
+  estimated_tax_inr: string;
+  tds_inr: string;
+};
+
+export type TaxRule = {
+  key: string;
+  label: string;
+  value: string;
+  applied: boolean;
+  configurable_via: string | null;
+  note: string;
+};
+
+export type TaxYearSelection = {
+  financial_year: string;
+  sales_count: number;
+  proceeds_inr: string;
+  realized_gain_inr: string;
+  taxable_gain_inr: string;
+  estimated_tax_inr: string;
+  tds_inr: string;
+  assets: TaxAssetYear[];
+};
+
+export type AssetHolding = {
+  asset: string;
+  name: string;
+  balance: string;
+  open_exceptions: number;
+  estimated_tax_inr: string;
+  net_gain_inr: string;
+};
+
+export type HoldingsResponse = {
+  financial_year: string | null;
+  financial_years: string[];
+  items: AssetHolding[];
+};
+
+export type LotOut = { tx_id: string; acquired_ts: string; qty: string; unit_cost: string; remaining: string };
+
+export type AssetSale = {
+  tx_id: string;
+  ts_utc: string;
+  financial_year: string;
+  qty: string;
+  proceeds: string;
+  cost: string;
+  gain: string;
+  lots: { acquired_ts: string; qty: string; unit_cost: string; cost: string }[];
+};
+
+export type AssetDetail = {
+  asset: string;
+  name: string;
+  balance: string;
+  open_exceptions: number;
+  financial_years: string[];
+  lots: LotOut[];
+  sales: AssetSale[];
+  tax_by_year: {
+    financial_year: string;
+    sales_count: number;
+    proceeds_inr: string;
+    realized_gain_inr: string;
+    taxable_gain_inr: string;
+    estimated_tax_inr: string;
+    tds_inr: string;
+  }[];
+};
+
+export type MatchSnapshot = {
+  id: string;
+  created_at: string;
+  trigger: string;
+  total_records: number;
+  records_in_open_exceptions: number;
+  records_matched_pct: string;
+  transfers_matched_pct: string;
+  open_exceptions: number;
+};
+
+export type MatchRate = {
+  records_matched_pct: string;
+  transfers_matched_pct: string;
+  total_records: number;
+  records_in_open_exceptions: number;
+  open_exceptions: number;
+  /** Oldest first. */
+  history: MatchSnapshot[];
+};
+
+export type ImportPreviewFile = {
+  filename: string;
+  connector: string | null;
+  confidence: string | null;
+  status: "ready" | "already_imported" | "needs_mapping";
+  rows_ready: number;
+  missing_fees: number;
+  duplicates: number;
+  errors: number;
+  warnings: number;
+  headers: string[];
+  sample_issues: { row_number: number; reason: string; severity: string }[];
+};
+
+export type ImportPreview = { files: ImportPreviewFile[]; can_import: boolean };
+
+export type ConnectorCard = {
+  key: string;
+  label: string;
+  kind: "builtin" | "custom" | "webhook" | string;
+  last_import_at: string | null;
+  last_filename: string | null;
+  files_imported: number;
+  records: number;
+};
+
+export type WebhookStatus = {
+  enabled: boolean;
+  url_set: boolean;
+  last_delivery_status: string | null;
+  last_delivery_at: string | null;
+};
+
+export type ConnectionsResponse = { connectors: ConnectorCard[]; webhook: WebhookStatus };
 
 export type ImportIssue = {
   id: string;
@@ -170,8 +336,22 @@ async function request<T>(path: string, init?: RequestInit & { signal?: AbortSig
   return (await response.text()) as T;
 }
 
+/** Multipart upload through the same error handling as every other request. */
+function postFiles<T>(path: string, files: File[]): Promise<T> {
+  const body = new FormData();
+  files.forEach((file) => body.append("files", file));
+  return request<T>(path, { method: "POST", body });
+}
+
 export type AuthConfig = { auth_required: boolean; allow_registration: boolean };
-export type SessionUser = { email: string; auth_required: boolean };
+export type SessionUser = {
+  email: string;
+  auth_required: boolean;
+  display_name?: string | null;
+  avatar_url?: string | null;
+  /** False until the first-time tour is finished or skipped. Missing means "not applicable". */
+  onboarded?: boolean;
+};
 
 export const api = {
   authConfig: (signal?: AbortSignal) => request<AuthConfig>("/api/v1/auth/config", { signal }),
@@ -188,7 +368,39 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
     }),
+  forgotPassword: (email: string) =>
+    request<{ message: string }>("/api/v1/auth/forgot-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    }),
+  resetPassword: (token: string, password: string) =>
+    request<string>("/api/v1/auth/reset-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, password }),
+    }),
   logout: () => request<string>("/api/v1/auth/logout", { method: "POST" }),
+  updateProfile: (displayName: string) =>
+    request<SessionUser>("/api/v1/account/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ display_name: displayName }),
+    }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<SessionUser>("/api/v1/account/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    }),
+  uploadAvatar: (image: Blob) =>
+    request<SessionUser>("/api/v1/account/avatar", {
+      method: "PUT",
+      headers: { "Content-Type": image.type || "application/octet-stream" },
+      body: image,
+    }),
+  finishOnboarding: () => request<SessionUser>("/api/v1/account/onboarding", { method: "POST" }),
+  removeAvatar: () => request<SessionUser>("/api/v1/account/avatar", { method: "DELETE" }),
   deleteAccount: (password: string) =>
     request<string>("/api/v1/auth/me", {
       method: "DELETE",
@@ -200,11 +412,11 @@ export const api = {
     request<Page<ExceptionItem>>(`/api/v1/exceptions?${query}`, { signal }),
   counts: (signal?: AbortSignal) => request<Record<string, number>>("/api/v1/exceptions/counts", { signal }),
   exception: (id: string, signal?: AbortSignal) => request<ExceptionDetail>(`/api/v1/exceptions/${id}`, { signal }),
-  patchException: (id: string, status: string, resolution_note: string) =>
+  patchException: (id: string, status: string, resolution_note: string, reason_code?: string | null) =>
     request<ExceptionItem>(`/api/v1/exceptions/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status, resolution_note }),
+      body: JSON.stringify(reason_code ? { status, resolution_note, reason_code } : { status, resolution_note }),
     }),
   bulk: (ids: string[], status: string, resolution_note: string) =>
     request<ExceptionItem[]>("/api/v1/exceptions/bulk", {
@@ -213,29 +425,24 @@ export const api = {
       body: JSON.stringify({ ids, status, resolution_note }),
     }),
   ledger: (query: string, signal?: AbortSignal) => request<Page<LedgerRow>>(`/api/v1/ledger?${query}`, { signal }),
-  tax: (signal?: AbortSignal) => request<TaxResponse>("/api/v1/tax", { signal }),
+  tax: (fy?: string | null, signal?: AbortSignal) =>
+    request<TaxResponse>(`/api/v1/tax${fy ? `?fy=${encodeURIComponent(fy)}` : ""}`, { signal }),
+  holdings: (fy?: string | null, signal?: AbortSignal) =>
+    request<HoldingsResponse>(`/api/v1/holdings${fy ? `?fy=${encodeURIComponent(fy)}` : ""}`, { signal }),
+  asset: (symbol: string, signal?: AbortSignal) =>
+    request<AssetDetail>(`/api/v1/assets/${encodeURIComponent(symbol)}`, { signal }),
+  matchRate: (limit = 30, signal?: AbortSignal) => request<MatchRate>(`/api/v1/match-rate?limit=${limit}`, { signal }),
+  connections: (signal?: AbortSignal) => request<ConnectionsResponse>("/api/v1/connections", { signal }),
+  health: (signal?: AbortSignal) => request<{ status: string }>("/health", { signal }),
+  ready: (signal?: AbortSignal) => request<{ status: string; revision: string }>("/ready", { signal }),
+  metrics: (signal?: AbortSignal) => request<string>("/metrics", { signal }),
   issues: (signal?: AbortSignal) => request<Page<ImportIssue>>("/api/v1/import-issues?page_size=200", { signal }),
   audit: (signal?: AbortSignal) => request<Page<AuditEvent>>("/api/v1/audit-log?page_size=100", { signal }),
   loadDemo: () => request<{ job_id: string; open_exceptions: number }>("/api/v1/demo/load", { method: "POST" }),
+  demoStatus: (signal?: AbortSignal) => request<{ loaded: boolean }>("/api/v1/demo/status", { signal }),
   reset: () => request<{ status: string }>("/api/v1/reset", { method: "POST" }),
-  upload: async (files: File[]) => {
-    const body = new FormData();
-    files.forEach((file) => body.append("files", file));
-    const response = await fetch("/api/v1/imports", { method: "POST", body });
-    const payload = (await response.json()) as {
-      job_id?: string;
-      error?: { code: string; message: string; details?: Record<string, unknown>; request_id: string };
-    };
-    if (!response.ok) {
-      throw new ApiError(
-        payload.error?.code ?? "HTTP_ERROR",
-        payload.error?.message ?? "Upload failed",
-        payload.error?.request_id ?? "",
-        payload.error?.details ?? {},
-      );
-    }
-    return payload as { job_id: string };
-  },
+  previewImport: (files: File[]) => postFiles<ImportPreview>("/api/v1/imports/preview", files),
+  upload: (files: File[]) => postFiles<{ job_id: string }>("/api/v1/imports", files),
   job: (id: string) =>
     request<{
       status: string;

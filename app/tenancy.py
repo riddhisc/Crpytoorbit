@@ -30,6 +30,7 @@ from app.models import (
     ImportIssue,
     Job,
     MatchedTransfer,
+    MatchSnapshot,
     ResolutionEvent,
     WebhookConfig,
     WebhookDelivery,
@@ -41,6 +42,7 @@ LOCAL_USER_ID = "local"
 
 # Children first, so a purge never leaves a row pointing at a deleted parent.
 TENANT_MODELS: tuple[type, ...] = (
+    MatchSnapshot,
     ResolutionEvent,
     ExceptionRelatedTx,
     MatchedTransfer,

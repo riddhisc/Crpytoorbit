@@ -1,21 +1,16 @@
-export function Badge({ children, tone = "neutral" }: { children: React.ReactNode; tone?: "neutral" | "info" | "success" }) {
-  const color = tone === "info" ? "text-info" : tone === "success" ? "text-success" : "text-muted";
-  return <span className={`inline-flex items-center gap-1 rounded-md border border-line px-2 py-0.5 text-xs ${color}`}>{children}</span>;
+import type { ReactNode } from "react";
+import { severityLabel } from "@/lib/labels";
+
+export type BadgeTone = "neutral" | "high" | "medium" | "low" | "ok" | "warn" | "danger";
+
+export function Badge({ tone = "neutral", children }: { tone?: BadgeTone; children: ReactNode }) {
+  return <span className={`badge ${tone === "neutral" ? "" : tone}`.trim()}>{children}</span>;
 }
 
-const severityIcon = { high: "▲", medium: "●", low: "○" };
-
-export function SeverityBadge({ severity }: { severity: string }) {
-  const tone = severity === "high" ? "text-danger" : severity === "medium" ? "text-warning" : "text-info";
-  const mark = severityIcon[severity as keyof typeof severityIcon] ?? "•";
-  return (
-    <span className={`inline-flex items-center gap-1 text-xs font-medium uppercase ${tone}`}>
-      <span aria-hidden="true">{mark}</span>
-      {severity}
-    </span>
-  );
-}
-
-export function StatusPill({ status }: { status: string }) {
-  return <span className="rounded-md border border-line px-2 py-0.5 text-xs capitalize">{status}</span>;
+/** Open exceptions show their severity. Resolved ones show "Resolved"; ignored ones "Ignored". */
+export function ExceptionBadge({ status, severity }: { status: string; severity: string }) {
+  if (status === "resolved") return <Badge tone="ok">Resolved</Badge>;
+  if (status === "ignored") return <Badge>Ignored</Badge>;
+  const tone: BadgeTone = severity === "high" ? "high" : severity === "medium" ? "medium" : "low";
+  return <Badge tone={tone}>{severityLabel(severity)}</Badge>;
 }

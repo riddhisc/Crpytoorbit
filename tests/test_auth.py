@@ -215,3 +215,255 @@ def test_deleting_an_account_removes_its_data(client: TestClient, auth_on: None)
     assert browser.get("/api/v1/summary").status_code == 401
     login = _browser(client).post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
     assert login.status_code == 401
+
+
+def test_password_reset_flow(
+    client: TestClient, auth_on: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        "app.routers.auth.send_reset_email", lambda _settings, to, link: sent.append((to, link))
+    )
+    browser = _browser(client)
+    email = _sign_up(browser)
+    assert browser.post("/api/v1/auth/logout").status_code == 204
+
+    asked = browser.post("/api/v1/auth/forgot-password", json={"email": email.upper()})
+    assert asked.status_code == 202
+    unknown = browser.post("/api/v1/auth/forgot-password", json={"email": _email()})
+    assert unknown.status_code == 202 and unknown.json() == asked.json()
+    assert len(sent) == 1 and sent[0][0] == email
+    token = sent[0][1].split("token=")[1]
+
+    weak = browser.post("/api/v1/auth/reset-password", json={"token": token, "password": "short"})
+    assert weak.status_code == 422
+    new_password = "a brand new passphrase"
+    done = browser.post(
+        "/api/v1/auth/reset-password", json={"token": token, "password": new_password}
+    )
+    assert done.status_code == 204
+
+    reuse = browser.post(
+        "/api/v1/auth/reset-password", json={"token": token, "password": "another passphrase"}
+    )
+    assert reuse.status_code == 400
+    assert reuse.json()["error"]["code"] == "INVALID_TOKEN"
+    old = browser.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
+    assert old.status_code == 401
+    new = browser.post("/api/v1/auth/login", json={"email": email, "password": new_password})
+    assert new.status_code == 200
+
+
+def test_password_reset_rejects_bad_and_expired_links(
+    client: TestClient, auth_on: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[str] = []
+    monkeypatch.setattr(
+        "app.routers.auth.send_reset_email", lambda _settings, _to, link: sent.append(link)
+    )
+    browser = _browser(client)
+    email = _sign_up(browser)
+    bogus = browser.post(
+        "/api/v1/auth/reset-password", json={"token": "x" * 40, "password": PASSWORD}
+    )
+    assert bogus.status_code == 400
+
+    browser.post("/api/v1/auth/forgot-password", json={"email": email})
+    token = sent[-1].split("token=")[1]
+    with system_session() as session:
+        session.execute(text("UPDATE password_reset SET expires_at = '2000-01-01 00:00:00'"))
+        session.commit()
+    expired = browser.post(
+        "/api/v1/auth/reset-password", json={"token": token, "password": PASSWORD}
+    )
+    assert expired.status_code == 400
+
+
+def test_password_reset_signs_out_other_devices(
+    client: TestClient, auth_on: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[str] = []
+    monkeypatch.setattr(
+        "app.routers.auth.send_reset_email", lambda _settings, _to, link: sent.append(link)
+    )
+    laptop = _browser(client)
+    email = _sign_up(laptop)
+    assert laptop.get("/api/v1/summary").status_code == 200
+    _browser(client).post("/api/v1/auth/forgot-password", json={"email": email})
+    token = sent[-1].split("token=")[1]
+    _browser(client).post(
+        "/api/v1/auth/reset-password", json={"token": token, "password": "a brand new passphrase"}
+    )
+    assert laptop.get("/api/v1/summary").status_code == 401
+
+
+def test_reset_request_tidies_used_links_and_expired_sessions(
+    client: TestClient, auth_on: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[str] = []
+    monkeypatch.setattr(
+        "app.routers.auth.send_reset_email", lambda _settings, _to, link: sent.append(link)
+    )
+    old_user = _browser(client)
+    email = _sign_up(old_user)
+    other = _email()
+    _sign_up(_browser(client), other)
+    with system_session() as session:
+        session.execute(text("UPDATE auth_session SET expires_at = '2000-01-01 00:00:00'"))
+        session.commit()
+
+    _browser(client).post("/api/v1/auth/forgot-password", json={"email": email})
+    token = sent[-1].split("token=")[1]
+    _browser(client).post(
+        "/api/v1/auth/reset-password", json={"token": token, "password": "a brand new passphrase"}
+    )
+    _browser(client).post("/api/v1/auth/forgot-password", json={"email": other})
+    with system_session() as session:
+        used = session.execute(
+            text("SELECT count(*) FROM password_reset WHERE used_at IS NOT NULL")
+        ).scalar_one()
+    assert used == 0
+
+    # Signing in drops every expired session, not only this person's.
+    _browser(client).post("/api/v1/auth/login", json={"email": other, "password": PASSWORD})
+    with system_session() as session:
+        expired = session.execute(
+            text("SELECT count(*) FROM auth_session WHERE expires_at < '2001-01-01 00:00:00'")
+        ).scalar_one()
+    assert expired == 0
+
+
+def test_reset_link_address_comes_from_public_base_url(
+    client: TestClient, auth_on: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[str] = []
+    monkeypatch.setattr(
+        "app.routers.auth.send_reset_email", lambda _settings, _to, link: sent.append(link)
+    )
+    email = _sign_up(_browser(client))
+
+    # A secure host with no PUBLIC_BASE_URL must not build the link from the Host header.
+    monkeypatch.setenv("COOKIE_SECURE", "true")
+    get_settings.cache_clear()
+    _browser(client).post(
+        "/api/v1/auth/forgot-password", json={"email": email}, headers={"host": "evil.example"}
+    )
+    assert sent[-1].startswith("/reset-password?token=")
+
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://orbit.example/")
+    get_settings.cache_clear()
+    _browser(client).post("/api/v1/auth/forgot-password", json={"email": email})
+    assert sent[-1].startswith("https://orbit.example/reset-password?token=")
+
+
+def test_mailer_refuses_a_link_without_a_site_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    import smtplib
+
+    from app.config import Settings
+    from app.mailer import send_reset_email
+
+    def boom(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("no email should be sent for a relative link")
+
+    monkeypatch.setattr(smtplib, "SMTP", boom)
+    send_reset_email(Settings(smtp_host="smtp.test"), "a@example.com", "/reset-password?token=x")
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+
+
+def test_profile_name_and_avatar(client: TestClient, auth_on: None) -> None:
+    browser = _browser(client)
+    _sign_up(browser)
+    me = browser.get("/api/v1/auth/me").json()
+    assert me["display_name"] is None and me["avatar_url"] is None
+
+    named = browser.patch("/api/v1/account/profile", json={"display_name": "  Asha   Rao "})
+    assert named.status_code == 200
+    assert named.json()["display_name"] == "Asha Rao"
+    cleared = browser.patch("/api/v1/account/profile", json={"display_name": "  "})
+    assert cleared.json()["display_name"] is None
+
+    assert (
+        browser.put("/api/v1/account/avatar", content=b"<svg onload=alert(1)>").status_code == 422
+    )
+    big = b"\x89PNG\r\n\x1a\n" + b"0" * (512 * 1024)
+    assert browser.put("/api/v1/account/avatar", content=big).status_code == 413
+    saved = browser.put("/api/v1/account/avatar", content=PNG)
+    assert saved.status_code == 200
+    url = saved.json()["avatar_url"]
+    assert url and url.startswith("/api/v1/account/avatar?v=")
+    image = browser.get("/api/v1/account/avatar")
+    assert image.status_code == 200 and image.content == PNG
+    assert image.headers["content-type"] == "image/png"
+    assert image.headers["x-content-type-options"] == "nosniff"
+
+    # Another person's browser cannot see it, and an anonymous one is turned away.
+    other = _browser(client)
+    assert other.get("/api/v1/account/avatar").status_code == 401
+    _sign_up(other)
+    assert other.get("/api/v1/account/avatar").status_code == 404
+
+    removed = browser.delete("/api/v1/account/avatar")
+    assert removed.json()["avatar_url"] is None
+    assert browser.get("/api/v1/account/avatar").status_code == 404
+
+
+def test_change_password(client: TestClient, auth_on: None) -> None:
+    browser = _browser(client)
+    email = _sign_up(browser)
+    elsewhere = _browser(client)
+    assert (
+        elsewhere.post(
+            "/api/v1/auth/login", json={"email": email, "password": PASSWORD}
+        ).status_code
+        == 200
+    )
+    new = "a brand new passphrase"
+
+    wrong = browser.post(
+        "/api/v1/account/password", json={"current_password": "nope nope nope", "new_password": new}
+    )
+    assert wrong.status_code == 401
+    same = browser.post(
+        "/api/v1/account/password", json={"current_password": PASSWORD, "new_password": PASSWORD}
+    )
+    assert same.status_code == 422
+    short = browser.post(
+        "/api/v1/account/password", json={"current_password": PASSWORD, "new_password": "short"}
+    )
+    assert short.status_code == 422
+
+    done = browser.post(
+        "/api/v1/account/password", json={"current_password": PASSWORD, "new_password": new}
+    )
+    assert done.status_code == 200, done.text
+    assert browser.get("/api/v1/auth/me").status_code == 200  # this browser stays signed in
+    assert elsewhere.get("/api/v1/auth/me").status_code == 401  # every other one is signed out
+    fresh = _browser(client)
+    assert (
+        fresh.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD}).status_code
+        == 401
+    )
+    assert (
+        fresh.post("/api/v1/auth/login", json={"email": email, "password": new}).status_code == 200
+    )
+
+
+def test_account_routes_are_off_in_single_user_mode(client: TestClient) -> None:
+    assert client.patch("/api/v1/account/profile", json={"display_name": "x"}).status_code == 404
+
+
+def test_first_time_tour_is_marked_once(client: TestClient, auth_on: None) -> None:
+    browser = _browser(client)
+    _sign_up(browser)
+    assert browser.get("/api/v1/auth/me").json()["onboarded"] is False
+    done = browser.post("/api/v1/account/onboarding")
+    assert done.status_code == 200 and done.json()["onboarded"] is True
+    assert browser.post("/api/v1/account/onboarding").json()["onboarded"] is True
+    assert browser.get("/api/v1/auth/me").json()["onboarded"] is True
+    assert _browser(client).post("/api/v1/account/onboarding").status_code == 401
+
+
+def test_tour_is_not_used_in_single_user_mode(client: TestClient) -> None:
+    assert client.get("/api/v1/auth/me").json()["onboarded"] is True

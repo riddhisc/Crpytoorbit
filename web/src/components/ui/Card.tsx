@@ -1,39 +1,71 @@
-export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <section className={`rounded-lg border border-line bg-surface p-4 shadow-soft ${className}`}>{children}</section>;
+import type { ElementType, HTMLAttributes, ReactNode } from "react";
+
+type CardProps = HTMLAttributes<HTMLElement> & { as?: ElementType; wide?: boolean; span2?: boolean; auto?: boolean };
+
+export function Card({ as: Tag = "article", wide, span2, auto, className = "", ...props }: CardProps) {
+  const classes = ["card", wide ? "wide" : "", span2 ? "span2" : "", auto ? "auto" : "", className].filter(Boolean).join(" ");
+  return <Tag className={classes} {...props} />;
 }
 
-export function StatCard({ label, value, hint, onClick }: { label: string; value: string; hint?: string; onClick?: () => void }) {
+export function Skeleton({ height = 120, className = "" }: { height?: number; className?: string }) {
+  return <div className={`skeleton ${className}`} style={{ height }} aria-hidden="true" />;
+}
+
+/** Shown while a page's data loads. Announces itself once to screen readers. */
+export function LoadingBlock({ label = "Loading…", height = 160 }: { label?: string; height?: number }) {
   return (
-    <button onClick={onClick} className="rounded-lg border border-line bg-surface p-4 text-left shadow-soft min-h-11">
-      <div className="text-xs text-muted">{label}</div>
-      <div className="num mt-1 text-xl">{value}</div>
-      {hint ? <div className="mt-1 text-xs text-muted">{hint}</div> : null}
-    </button>
-  );
-}
-
-export function Skeleton({ className = "" }: { className?: string }) {
-  return <div className={`animate-pulse rounded-md bg-line/60 ${className}`} />;
-}
-
-export function EmptyState({ title, body, action }: { title: string; body: string; action?: React.ReactNode }) {
-  return (
-    <div className="rounded-lg border border-dashed border-line p-8 text-center">
-      <h2 className="text-lg">{title}</h2>
-      <p className="mt-2 text-sm text-muted">{body}</p>
-      {action ? <div className="mt-4">{action}</div> : null}
+    <div role="status" aria-live="polite">
+      <span className="sr-only">{label}</span>
+      <Skeleton height={height} />
     </div>
   );
 }
 
-export function ErrorState({ message, onRetry, onCopy }: { message: string; onRetry?: () => void; onCopy?: () => void }) {
+export function EmptyState({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
   return (
-    <div role="alert" className="rounded-lg border border-danger/40 p-4">
+    <div className="empty">
+      <h2>{title}</h2>
+      <p>{body}</p>
+      {action ? <div className="cta-row">{action}</div> : null}
+    </div>
+  );
+}
+
+/**
+ * Says what went wrong and how to fix it. `message` is what failed; `hint` is what to try next.
+ */
+export function ErrorState({
+  title = "Something went wrong",
+  message,
+  hint = "Check your connection and try again. If it keeps happening, copy the details and send them to support.",
+  onRetry,
+  onCopy,
+}: {
+  title?: string;
+  message: string;
+  hint?: string;
+  onRetry?: () => void;
+  onCopy?: () => void;
+}) {
+  return (
+    <div role="alert" className="error-box">
+      <strong>{title}</strong>
       <p>{message}</p>
-      <div className="mt-3 flex gap-2">
-        {onRetry ? <button className="min-h-11 rounded-md border border-line px-3" onClick={onRetry}>Retry</button> : null}
-        {onCopy ? <button className="min-h-11 rounded-md border border-line px-3" onClick={onCopy}>Copy diagnostic info</button> : null}
-      </div>
+      <p>{hint}</p>
+      {onRetry || onCopy ? (
+        <div className="cta-row">
+          {onRetry ? (
+            <button type="button" className="btn" onClick={onRetry}>
+              Retry
+            </button>
+          ) : null}
+          {onCopy ? (
+            <button type="button" className="btn ghost" onClick={onCopy}>
+              Copy details
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

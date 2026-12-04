@@ -4,13 +4,13 @@ from fastapi import APIRouter
 from fastapi.responses import PlainTextResponse
 from sqlalchemy import text
 
+from app.db import head_revision
 from app.deps import SystemSession
 from app.errors import AppError
 from app.metrics import render_metrics
 from app.schemas import HealthOut, ReadyOut
 
 router = APIRouter(tags=["health"])
-HEAD_REVISION = "0002_users"
 
 
 @router.get("/health", response_model=HealthOut, summary="Liveness")
@@ -25,7 +25,7 @@ def ready(session: SystemSession) -> ReadyOut:
         revision = session.execute(text("SELECT version_num FROM alembic_version")).scalar()
     except Exception as exc:  # noqa: BLE001
         raise AppError(503, "NOT_READY", "Database is not ready.", {"reason": str(exc)}) from exc
-    if revision != HEAD_REVISION:
+    if revision != head_revision():
         raise AppError(503, "NOT_READY", "Migrations are not at head.", {"revision": revision})
     return ReadyOut(status="ready", revision=str(revision))
 

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { api, ApiError, UNAUTHORIZED_EVENT } from "@/api/client";
+import { Boot } from "@/components/shell/Boot";
 
 /** Who is signed in. Resolves with auth_required=false in single-user mode, with no sign-in. */
 export function useSession() {
@@ -26,18 +27,19 @@ export function RequireAuth() {
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, recheck);
   }, [client]);
 
-  if (session.isLoading) return <p className="p-6">Loading the desk…</p>;
+  if (session.isLoading) return <Boot message="Loading Orbit Ledger…" />;
   if (session.error instanceof ApiError && session.error.code === "UNAUTHORIZED") {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   }
   if (session.isError) {
     return (
-      <div className="p-6" role="alert">
-        <p>We could not reach the server: {(session.error as Error).message}</p>
-        <button className="mt-3 min-h-11 rounded-md border border-line px-3" onClick={() => void session.refetch()}>
-          Try again
-        </button>
-      </div>
+      <Boot message={`We could not reach the server: ${(session.error as Error).message}. Check that it is running, then try again.`}>
+        <div className="cta-row">
+          <button type="button" className="btn" onClick={() => void session.refetch()}>
+            Try again
+          </button>
+        </div>
+      </Boot>
     );
   }
   return <Outlet />;

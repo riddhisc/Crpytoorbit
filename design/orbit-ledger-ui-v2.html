@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit Ledger</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Design tokens: move to web/src/theme.css */
+:root{--bg:#f6f7f9;--card:#fff;--ink:#111;--muted:#8a8f98;--soft:#b3b7be;--line:#e9ebef;--danger:#c0392b;--warn:#b7791f;--ok:#2f855a;--r:20px;--font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{background:#000;font-family:var(--font);color:var(--ink);padding:clamp(8px,3vw,40px);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:6px}
+.shell{position:relative;max-width:1280px;margin:0 auto;min-height:90vh;background:var(--bg);border-radius:var(--r);overflow:hidden;padding:clamp(18px,3.4vw,44px)}
+.shell::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 55% at 100% 100%,rgba(191,224,251,.95),transparent 70%),radial-gradient(45% 55% at 88% 70%,rgba(211,111,168,.7),transparent 72%),radial-gradient(35% 40% at 100% 40%,rgba(201,182,236,.65),transparent 75%)}
+.shell::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.35;mix-blend-mode:multiply;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+.shell>*{position:relative;z-index:1}
+nav{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px;letter-spacing:-.02em}
+.links{display:flex;align-items:center;gap:clamp(12px,2vw,30px);font-size:15px}
+.links a,.links button{color:var(--muted);text-decoration:none;font-weight:500}
+.links a:hover,.links a[aria-current]{color:var(--ink)}
+.links .cta{color:var(--ink);font-weight:600}
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;margin:clamp(34px,7vw,84px) 0 28px}
+h1{font-size:clamp(40px,7vw,68px);font-weight:700;letter-spacing:-.045em;line-height:1;display:flex;gap:.28em;flex-wrap:wrap}
+h1 button{color:var(--soft);font:inherit;letter-spacing:inherit}
+h1 button[aria-pressed=true]{color:var(--ink)}
+.tabs{display:flex;gap:28px;font-weight:500}
+.tabs button{color:var(--soft);padding-bottom:6px;border-bottom:2px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{background:var(--card);border-radius:var(--r);padding:24px;min-height:210px;display:flex;flex-direction:column;box-shadow:0 14px 34px -22px rgba(17,17,17,.25)}
+.card.wide{grid-column:1/-1;min-height:0}
+.card h3{font-size:22px;font-weight:600;letter-spacing:-.03em;text-align:left}
+.cap{font-size:13px;color:var(--muted);margin-top:6px;line-height:1.5}
+.row{display:flex;gap:18px;flex:1;margin-top:14px;align-items:flex-end;justify-content:space-between}
+.art{width:96px;height:96px;flex:none}
+.note{font-size:14px;line-height:1.45;max-width:190px}
+.stat{font-size:13px;color:var(--muted);line-height:1.7}.stat b{color:var(--ink);font-weight:600}
+.plus{width:44px;height:44px;border-radius:50%;background:var(--ink);display:grid;place-items:center;flex:none}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:#f0f1f4}
+.badge.high{background:#fbe4e1;color:var(--danger)}.badge.medium{background:#fdf0d5;color:var(--warn)}.badge.low,.badge.resolved{background:#e2f3ea;color:var(--ok)}
+.btn{background:var(--ink);color:#fff;border-radius:99px;padding:10px 18px;font-size:13px;font-weight:600}
+.btn.ghost{background:#f0f1f4;color:var(--ink)}
+.status{display:grid;grid-template-columns:1.1fr 1fr;gap:24px;align-items:center;margin-bottom:18px}
+.big{font-size:clamp(44px,6vw,64px);font-weight:700;letter-spacing:-.05em;line-height:1}
+.spark{width:100%;height:70px}
+.filters{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+input,select{font:inherit;font-size:14px;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:#fff;min-width:140px}
+.filters input{flex:1;min-width:200px}
+.exc{display:grid;grid-template-columns:84px 1fr auto;gap:14px 18px;align-items:center;padding:16px 4px;border-top:1px solid var(--line)}
+.exc:first-child{border-top:0}.exc p{font-size:14px;line-height:1.45}.exc small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.empty{padding:36px 0;text-align:center;color:var(--muted);font-size:14px}
+.link{font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
+th{text-align:left;color:var(--muted);font-weight:500;padding:8px 10px 8px 0}
+td{padding:10px 10px 10px 0;border-top:1px solid var(--line)}
+td.n,th.n{text-align:right}
+.pos{color:var(--ok)}.neg{color:var(--danger)}
+.back{color:var(--muted);font-size:14px;margin-bottom:14px;font-weight:500}
+.panel{position:fixed;top:0;right:0;height:100%;width:min(460px,100%);background:#fff;z-index:11;padding:28px;transform:translateX(100%);transition:transform .25s;display:flex;flex-direction:column;gap:16px;overflow:auto}
+.panel.open{transform:none}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}.scrim.open{opacity:1;pointer-events:auto}
+.panel h2{font-size:24px;letter-spacing:-.03em}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rec{border:1px solid var(--line);border-radius:14px;padding:14px;font-size:13px;line-height:1.6}
+.rec.miss{border-style:dashed;color:var(--muted);display:grid;place-items:center;text-align:center}
+.rec b{display:block;font-size:12px;color:var(--muted);font-weight:500}
+.drop{border:1.5px dashed var(--soft);border-radius:16px;padding:26px;text-align:center;font-size:14px;color:var(--muted)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:12px 20px;border-radius:99px;font-size:14px;opacity:0;transition:.25s;z-index:12}.toast.show{opacity:1;transform:translate(-50%,0)}
+.priv .m{filter:blur(8px);user-select:none}
+@media(max-width:960px){.grid{grid-template-columns:repeat(2,1fr)}.links a{display:none}.status{grid-template-columns:1fr}}
+@media(max-width:620px){.grid{grid-template-columns:1fr}.exc{grid-template-columns:1fr}.pair{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="shell" id="app">
+  <nav>
+    <div class="logo"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="13" cy="13" r="4.5"/><ellipse cx="13" cy="13" rx="11" ry="5" transform="rotate(-25 13 13)"/></svg>Orbit Ledger</div>
+    <div class="links">
+      <a href="#" data-go="portfolio">Dashboard</a><a href="#" data-go="exceptions">Reconcile</a><a href="#" data-go="tax">Tax</a><a href="#" data-go="fde">Connections</a>
+      <button id="privBtn" aria-pressed="false">Hide amounts</button>
+      <button class="cta" id="importBtn">Import records &rarr;</button>
+    </div>
+  </nav>
+  <section class="hero">
+    <h1 aria-label="Import, Reconcile, Report" id="hero"><button data-go="fde">Import</button><button data-go="exceptions">Reconcile</button><button data-go="tax">Report</button></h1>
+    <div class="tabs" role="tablist" id="tabs"><button role="tab" data-go="portfolio">Portfolio</button><button role="tab" data-go="exceptions">Exceptions</button><button role="tab" data-go="tax">Tax</button></div>
+  </section>
+  <section id="view"></section>
+</main>
+<div class="scrim" id="scrim"></div>
+<aside class="panel" id="panel" aria-hidden="true"></aside>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ===== Demo data. Swap for the FastAPI calls: GET /api/v1/exceptions, PATCH /api/v1/exceptions/{id}, GET /api/v1/tax, /health /ready /metrics ===== */
+const RATE=0.30, TOTAL_RECORDS=412, TREND=[91.2,93.0,94.1,95.6,96.8,97.9];
+const inr=n=>(n<0?'-':'')+'\u20B9'+Math.round(Math.abs(n)).toLocaleString('en-IN');
+const M=v=>`<span class="m">${v}</span>`;
+const assets=[
+ {sym:'BTC',name:'Bitcoin',art:'rings',buys:[['2024-06-12',.20,4800000],['2024-11-03',.15,6300000],['2025-05-20',.20,8900000]],sells:[['2025-02-14',.12,8200000],['2025-09-10',.03,9800000]]},
+ {sym:'ETH',name:'Ethereum',art:'trio',buys:[['2024-05-02',4,280000],['2025-01-15',3,290000]],sells:[['2025-06-21',1.2,260000],['2025-10-02',.5,320000]]},
+ {sym:'SOL',name:'Solana',art:'discs',buys:[['2024-08-09',40,9500],['2025-03-01',30,12000]],sells:[['2025-07-18',20,15000]]},
+ {sym:'ADA',name:'Cardano',art:'mesh',buys:[['2024-09-01',3000,60],['2025-02-10',1000,70]],sells:[['2025-08-05',1500,95]]},
+ {sym:'DOGE',name:'Dogecoin',art:'burst',buys:[['2024-07-01',20000,12]],sells:[['2025-04-22',5000,30]]},
+ {sym:'XRP',name:'XRP',art:'cross',buys:[['2024-10-10',4000,48],['2025-04-02',1000,55]],sells:[['2025-11-11',1800,62]]}
+];
+const exceptions=[
+ {id:1,sym:'ETH',type:'Unmatched transfer',sev:'high',status:'open',recs:2,text:'0.8 ETH left Binance on 12 Mar but never arrived in your wallet.',a:['Binance withdrawal','12 Mar 2025','0.8 ETH'],b:null,fixes:['Link to a wallet deposit','Mark as lost']},
+ {id:2,sym:'ETH',type:'Negative balance',sev:'high',status:'open',recs:1,text:'Balance drops below zero after the sell on 3 Apr.',a:['Wallet sell','3 Apr 2025','1.0 ETH'],b:['Wallet balance','before sell','0.6 ETH'],fixes:['Add missing buy','Edit quantity']},
+ {id:3,sym:'XRP',type:'Missing fee',sev:'medium',status:'open',recs:1,text:'Sell of 1,800 XRP has no fee recorded.',a:['WazirX sell','11 Nov 2025','1,800 XRP'],b:null,fixes:['Add fee','Confirm no fee']},
+ {id:4,sym:'BTC',type:'Duplicate trade',sev:'medium',status:'open',recs:2,text:'Two identical buys within one minute.',a:['WazirX buy','20 May 2025, 10:02','0.05 BTC'],b:['WazirX buy','20 May 2025, 10:03','0.05 BTC'],fixes:['Remove duplicate','Keep both']},
+ {id:5,sym:'SOL',type:'Price deviation',sev:'low',status:'open',recs:1,text:'Buy price differs 6% from the market price at that time.',a:['Binance buy','1 Mar 2025','30 SOL at \u20B912,000'],b:['Market price','1 Mar 2025','\u20B911,320'],fixes:['Accept price','Edit price']},
+ {id:6,sym:'ADA',type:'Missing fee',sev:'low',status:'resolved',recs:1,text:'Fee added manually.',a:['Binance sell','5 Aug 2025','1,500 ADA'],b:null,fixes:[]}
+];
+const connectors=[['WazirX trades','wazirx_trades.csv','Today, 09:12',182],['Binance trades','binance_trades.csv','Today, 09:12',171],['Wallet transfers','wallet_transfers.json','Yesterday',59]];
+
+/* ===== FIFO + tax ===== */
+function fifo(a){const lots=a.buys.map(b=>({d:b[0],q:b[1],p:b[2],left:b[1]})),rows=[];
+ for(const s of a.sells){let need=s[1];for(const l of lots){if(need<=0)break;if(l.left<=0)continue;const t=Math.min(l.left,need);l.left-=t;need-=t;rows.push({sd:s[0],bd:l.d,q:t,cost:t*l.p,proc:t*s[2],gain:t*(s[2]-l.p)})}}
+ return{lots,rows,bal:lots.reduce((s,l)=>s+l.left,0)}}
+const fyOf=d=>{const y=+d.slice(0,4),m=+d.slice(5,7),s=m>=4?y:y-1;return`FY ${s}-${String(s+1).slice(2)}`};
+const FYS=[...new Set(assets.flatMap(a=>a.sells.map(s=>fyOf(s[0]))))].sort().reverse();
+let fy=FYS[0];
+const taxOf=(a,f)=>fifo(a).rows.filter(r=>fyOf(r.sd)===f).reduce((s,r)=>s+Math.max(0,r.gain)*RATE,0);
+const netGain=(a,f)=>fifo(a).rows.filter(r=>fyOf(r.sd)===f).reduce((s,r)=>s+r.gain,0);
+const open=()=>exceptions.filter(e=>e.status==='open');
+const rate=()=>100-open().reduce((s,e)=>s+e.recs,0)/TOTAL_RECORDS*100;
+const dt=d=>new Date(d).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+
+/* ===== Art ===== */
+const burst=(()=>{let s='<circle cx="50" cy="50" r="8"/>';for(const r of[20,32,44]){const n=r<30?12:16;for(let i=0;i<n;i++){const a=i*2*Math.PI/n;s+=`<circle cx="${(50+r*Math.cos(a)).toFixed(1)}" cy="${(50+r*Math.sin(a)).toFixed(1)}" r="${r<30?2.4:1.6}" fill="#111" stroke="none"/>`}}return s})();
+const ART={rings:'<circle cx="50" cy="50" r="48"/><circle cx="50" cy="50" r="33"/><circle cx="50" cy="50" r="19"/><circle cx="50" cy="50" r="4" fill="#111"/>',trio:'<circle cx="50" cy="28" r="26"/><circle cx="30" cy="66" r="26"/><circle cx="70" cy="66" r="26"/>',discs:[18,32,46,60,74].map(y=>`<ellipse cx="50" cy="${y}" rx="38" ry="7"/>`).join(''),mesh:'<path d="M8 22l36-8 38 6-6 36-30 20-34-12z M44 14l-6 34 38 8M38 48L14 70M38 48l24 30"/>',burst,cross:'<path d="M4 20h92v60H4z M4 20l92 60M4 80L96 20M4 50l46-30 46 30-46 30z"/>'};
+const art=k=>`<svg class="art" viewBox="0 0 100 100" fill="none" stroke="#111" stroke-width="1.2" aria-hidden="true">${ART[k]}</svg>`;
+const plus='<svg width="18" height="18" viewBox="0 0 18 18" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M9 2v14M2 9h14"/></svg>';
+
+/* ===== Views ===== */
+function spark(){const pts=[...TREND,rate()],lo=Math.min(...pts)-1,hi=100,w=300,h=60;
+ const xy=pts.map((v,i)=>[i*(w/(pts.length-1)),h-(v-lo)/(hi-lo)*h]);const l=xy[xy.length-1];
+ return`<svg class="spark" viewBox="0 -6 ${w} ${h+12}" preserveAspectRatio="none" role="img" aria-label="Match rate rising over the last 7 imports"><polyline points="${xy.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#111" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><circle cx="${l[0]}" cy="${l[1]}" r="4" fill="#111"/></svg>`}
+function home(){const o=open(),r=rate();
+ return`<div class="card wide status"><div><div class="big">${r.toFixed(1)}%</div>
+  <p class="cap">${TOTAL_RECORDS} records matched across WazirX, Binance and your wallet. ${o.length?`${o.length} exceptions need a decision before the tax numbers are final.`:'Everything matches. Your tax report is ready.'}</p>
+  <div style="margin-top:16px;display:flex;gap:10px"><button class="btn" data-go="${o.length?'exceptions':'tax'}">${o.length?`Review ${o.length} exceptions`:'Open tax report'}</button></div></div>
+  <div><p class="cap" style="margin:0 0 6px">Match rate by import</p>${spark()}</div></div>
+ <div class="grid">${assets.map(a=>{const f=fifo(a),n=open().filter(e=>e.sym===a.sym).length;
+  return`<article class="card"><button class="link" style="text-decoration:none;align-self:flex-start" data-asset="${a.sym}"><h3>${a.name}</h3></button>
+   <div class="cap">${M(f.bal.toLocaleString('en-IN',{maximumFractionDigits:4}))} ${a.sym} &middot; ${n?`<b style="color:var(--danger)">${n} to review</b>`:'all matched'}</div>
+   <div class="row">${art(a.art)}<div class="stat">Est. tax ${fy}<br><b>${M(inr(taxOf(a,fy)))}</b></div>
+   <button class="plus" data-add="${a.sym}" aria-label="Add ${a.name} record">${plus}</button></div></article>`}).join('')}</div>`}
+
+let fS='open',fV='all',fA='all',fT='';
+function exceptionsView(){
+ const l=exceptions.filter(e=>(fS==='all'||e.status===fS)&&(fV==='all'||e.sev===fV)&&(fA==='all'||e.sym===fA)&&(e.text+e.type).toLowerCase().includes(fT.toLowerCase()));
+ const o=(v,t,c)=>`<option value="${v}"${c===v?' selected':''}>${t}</option>`;
+ return`<div class="filters"><input id="q" type="search" placeholder="Search exceptions" value="${fT}" aria-label="Search exceptions">
+  <select id="fs" aria-label="Status">${o('open','Open',fS)}${o('resolved','Resolved',fS)}${o('all','All statuses',fS)}</select>
+  <select id="fv" aria-label="Severity">${o('all','All severities',fV)}${o('high','High',fV)}${o('medium','Medium',fV)}${o('low','Low',fV)}</select>
+  <select id="fa" aria-label="Asset">${o('all','All assets',fA)}${assets.map(a=>o(a.sym,a.sym,fA)).join('')}</select></div>
+ <div class="card wide">${l.length?l.map(e=>`<div class="exc"><span class="badge ${e.status==='resolved'?'resolved':e.sev}">${e.status==='resolved'?'Resolved':e.sev[0].toUpperCase()+e.sev.slice(1)}</span>
+  <p><b>${e.sym}</b> &middot; ${e.type}<small>${e.text}</small></p><button class="btn ${e.status==='resolved'?'ghost':''}" data-exc="${e.id}">${e.status==='resolved'?'View':'Review'}</button></div>`).join(''):'<div class="empty">No exceptions match. Change a filter, or import more records.</div>'}</div>`}
+
+function taxView(){const tot=assets.reduce((s,a)=>s+taxOf(a,fy),0);
+ return`<div class="filters"><select id="fyS" aria-label="Financial year">${FYS.map(f=>`<option${f===fy?' selected':''}>${f}</option>`).join('')}</select></div>
+ <div class="grid"><article class="card"><h3>Total estimate</h3><div class="cap">${fy}${open().length?` &middot; ${open().length} open exceptions may change this`:''}</div>
+  <div class="big" style="margin-top:14px;font-size:38px">${M(inr(tot))}</div>
+  <div style="display:flex;gap:8px;margin-top:auto;padding-top:16px;flex-wrap:wrap"><button class="btn" data-export="Ledger">Export ledger</button><button class="btn ghost" data-export="Exceptions">Export exceptions</button></div></article>
+ ${assets.map(a=>{const g=netGain(a,fy);return`<article class="card"><button data-asset="${a.sym}" style="align-self:flex-start"><h3>${a.name}</h3></button><div class="cap">Net ${g<0?'loss':'gain'} ${M(inr(g))}</div>
+  <div class="big" style="margin-top:12px;font-size:30px">${M(inr(taxOf(a,fy)))}</div><div class="cap">${taxOf(a,fy)===0&&g<0?'No tax on a loss. Losses are not offset.':'Tax on gains'} &middot; <button class="link" data-asset="${a.sym}">See lots</button></div></article>`}).join('')}
+ <article class="card wide"><h3>How this is calculated</h3><p class="cap" style="max-width:70ch">Each sale uses your oldest purchase first (FIFO). Gain on each sale is proceeds minus that purchase cost. This prototype taxes every positive gain at a flat ${RATE*100}% and ignores losses. These rates are placeholders: check current India VDA rules and TDS before filing. <b style="color:var(--ink)">ESTIMATE, not tax advice.</b></p></article></div>`}
+
+function assetView(sym){const a=assets.find(x=>x.sym===sym),f=fifo(a);
+ return`<button class="back" data-go="portfolio">&larr; All assets</button>
+ <div class="grid"><article class="card"><h3>${a.name}</h3><div class="cap">Balance</div><div class="big" style="font-size:36px;margin-top:8px">${M(f.bal.toLocaleString('en-IN',{maximumFractionDigits:4}))} ${a.sym}</div><div class="row"><div class="stat">Est. tax ${fy}<br><b>${M(inr(taxOf(a,fy)))}</b></div>${art(a.art)}</div></article>
+ <article class="card" style="grid-column:span 2"><h3>Purchase lots</h3><div class="cap">Oldest lots are used first when you sell</div><div class="tablewrap"><table><tr><th>Bought</th><th class="n">Quantity</th><th class="n">Price</th><th class="n">Remaining</th></tr>
+ ${f.lots.map(l=>`<tr><td>${dt(l.d)}</td><td class="n">${M(l.q)}</td><td class="n">${M(inr(l.p))}</td><td class="n">${M(+l.left.toFixed(4))}</td></tr>`).join('')}</table></div></article>
+ <article class="card wide"><h3>Sales matched to lots</h3><div class="cap">Each row is part of a sale and the purchase it used</div><div class="tablewrap"><table><tr><th>Sold</th><th>From lot</th><th class="n">Quantity</th><th class="n">Cost</th><th class="n">Proceeds</th><th class="n">Gain</th></tr>
+ ${f.rows.map(r=>`<tr><td>${dt(r.sd)}</td><td>${dt(r.bd)}</td><td class="n">${M(+r.q.toFixed(4))}</td><td class="n">${M(inr(r.cost))}</td><td class="n">${M(inr(r.proc))}</td><td class="n ${r.gain<0?'neg':'pos'}">${M(inr(r.gain))}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">No sales yet.</td></tr>'}</table></div></article></div>`}
+
+function fdeView(){return`<div class="grid">${connectors.map(c=>`<article class="card"><h3>${c[0]}</h3><div class="cap">${c[1]}</div><div class="row"><div class="stat">Last import <b>${c[2]}</b><br>Records <b>${c[3]}</b></div><button class="plus" data-import="1" aria-label="Import ${c[0]}">${plus}</button></div></article>`).join('')}
+ <article class="card wide"><h3>Service status</h3><div class="row" style="justify-content:flex-start;gap:40px;flex-wrap:wrap">${[['/health','Running'],['/ready','Ready'],['/metrics','Available']].map(h=>`<div class="stat"><b>${h[0]}</b><br><span class="badge low">${h[1]}</span></div>`).join('')}</div></article></div>`}
+
+/* ===== Router ===== */
+let cur='portfolio',curAsset=null;
+function render(){
+ const v=cur==='portfolio'?home():cur==='exceptions'?exceptionsView():cur==='tax'?taxView():cur==='asset'?assetView(curAsset):fdeView();
+ document.getElementById('view').innerHTML=v;
+ const hot=cur==='exceptions'?'exceptions':cur==='tax'?'tax':cur==='fde'?'fde':(open().length?'exceptions':'tax');
+ document.querySelectorAll('#hero button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.go===hot));
+ document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.go===cur));
+ document.querySelectorAll('.links a').forEach(a=>a.dataset.go===cur?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+}
+/* ===== Panel ===== */
+const panel=document.getElementById('panel'),scrim=document.getElementById('scrim');
+function show(h){panel.innerHTML=h;panel.classList.add('open');scrim.classList.add('open');panel.setAttribute('aria-hidden','false')}
+function hide(){panel.classList.remove('open');scrim.classList.remove('open');panel.setAttribute('aria-hidden','true')}
+function importPanel(sym){show(`<h2>Import records</h2><p class="cap">Drop an exchange CSV or wallet JSON. You will see a preview before anything is saved.</p>
+ <label class="drop">Drag files here or <span class="link">choose files</span><input type="file" id="file" multiple hidden></label>
+ <button class="btn ghost" id="sample" style="align-self:flex-start">Use sample files</button><div id="prev"></div>
+ <div class="actions"><button class="btn ghost" data-hide>Cancel</button></div>`)}
+function preview(){document.getElementById('prev').innerHTML=`<div class="tablewrap"><table style="min-width:0"><tr><th>Row</th><th>Check</th></tr>
+ <tr><td>1,317 Binance trades</td><td><span class="badge low">Ready</span></td></tr><tr><td>482 WazirX trades</td><td><span class="badge medium">3 missing fees</span></td></tr>
+ <tr><td>96 wallet transfers</td><td><span class="badge high">1 duplicate row</span></td></tr></table></div>
+ <button class="btn" id="commit" style="margin-top:12px">Import and reconcile</button>`}
+function excPanel(id){const e=exceptions.find(x=>x.id===id),rec=r=>r?`<div class="rec"><b>${r[0]}</b>${r[1]}<br>${r[2]}</div>`:`<div class="rec miss">No matching record found</div>`;
+ show(`<span class="badge ${e.status==='resolved'?'resolved':e.sev}" style="align-self:flex-start">${e.status==='resolved'?'Resolved':e.sev}</span><h2>${e.sym} &middot; ${e.type}</h2><p class="cap">${e.text}</p>
+ <div class="pair">${rec(e.a)}${rec(e.b)}</div>
+ <div class="actions">${e.status==='open'?e.fixes.map(f=>`<button class="btn" data-fix="${e.id}">${f}</button>`).join('')+`<button class="btn ghost" data-fix="${e.id}" data-ignore="1">Ignore</button>`:`<button class="btn ghost" data-reopen="${e.id}">Reopen</button>`}</div>`)}
+let tt;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200)}
+
+document.addEventListener('click',e=>{const c=s=>e.target.closest(s);let t;
+ if(t=c('[data-go]')){e.preventDefault();cur=t.dataset.go;hide();render();return}
+ if(t=c('[data-asset]')){curAsset=t.dataset.asset;cur='asset';render();return}
+ if(t=c('[data-exc]')){excPanel(+t.dataset.exc);return}
+ if(t=c('[data-fix]')){const x=exceptions.find(i=>i.id==t.dataset.fix);x.status='resolved';hide();render();toast(t.dataset.ignore?'Ignored':'Fixed: '+t.textContent);return}
+ if(t=c('[data-reopen]')){exceptions.find(i=>i.id==t.dataset.reopen).status='open';hide();render();toast('Reopened');return}
+ if(c('#importBtn')||c('[data-import]')||c('[data-add]')){importPanel();return}
+ if(c('#sample')){preview();return}
+ if(c('#commit')){hide();toast('Imported. Review the new exceptions.');return}
+ if(c('[data-hide]')||e.target===scrim){hide();return}
+ if(t=c('[data-export]')){toast(t.dataset.export+' CSV export started');return}
+ if(c('#privBtn')){const on=document.getElementById('app').classList.toggle('priv');c('#privBtn').setAttribute('aria-pressed',on);c('#privBtn').textContent=on?'Show amounts':'Hide amounts'}
+});
+document.addEventListener('input',e=>{if(e.target.id==='q'){fT=e.target.value;const p=e.target.selectionStart;render();const q=document.getElementById('q');q.focus();q.setSelectionRange(p,p)}});
+document.addEventListener('change',e=>{const i=e.target.id;
+ if(i==='fs'){fS=e.target.value;render()}if(i==='fv'){fV=e.target.value;render()}if(i==='fa'){fA=e.target.value;render()}if(i==='fyS'){fy=e.target.value;render()}
+ if(i==='file'){preview()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});
+render();
+</script>
+</body>
+</html>

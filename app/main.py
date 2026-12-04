@@ -1,4 +1,4 @@
-"""Crypto Orbit FastAPI application."""
+"""Orbit Ledger FastAPI application."""
 
 import logging
 from collections.abc import AsyncIterator
@@ -17,7 +17,19 @@ from app.db import run_migrations
 from app.errors import register_exception_handlers
 from app.limiter import limiter
 from app.logging import RequestIdMiddleware, setup_logging
-from app.routers import auth, demo, exceptions, export, health, imports, ledger, tax, webhooks
+from app.routers import (
+    account,
+    auth,
+    demo,
+    desk,
+    exceptions,
+    export,
+    health,
+    imports,
+    ledger,
+    tax,
+    webhooks,
+)
 
 DIST = Path(__file__).resolve().parents[1] / "web" / "dist"
 
@@ -54,7 +66,19 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    for module in (health, auth, imports, ledger, exceptions, tax, export, demo, webhooks):
+    for module in (
+        health,
+        auth,
+        account,
+        imports,
+        desk,
+        ledger,
+        exceptions,
+        tax,
+        export,
+        demo,
+        webhooks,
+    ):
         app.include_router(module.router)
     if (DIST / "assets").exists():
         app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")

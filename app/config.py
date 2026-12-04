@@ -13,7 +13,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    app_name: str = "Crypto Orbit Reconciliation Desk"
+    app_name: str = "Orbit Ledger"
     # Allows the "reset my data" endpoint. Sample loading is always available to signed-in users.
     demo_mode: bool = True
     # Kept for older deployments. Browser sign-in has replaced the shared API key.
@@ -25,6 +25,18 @@ class Settings(BaseSettings):
     # Send the session cookie over HTTPS only. Turn off only for plain-http local development.
     cookie_secure: bool = True
     session_days: int = 14
+    # Password reset. The emailed link is built from public_base_url (for example
+    # https://crypto-orbit.onrender.com). With smtp_host empty no email is sent.
+    public_base_url: str = ""
+    password_reset_minutes: int = 30
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    # Last resort while no mail server is set up: write the reset link to the server log. Anyone who
+    # can read the log can then reset any account, so leave this off once email works.
+    password_reset_log_links: bool = False
     # Per visitor address. Applies to sign-up and sign-in.
     auth_rate_limit: str = "10/minute"
     database_url: str = "sqlite:///./data/orbit.db"

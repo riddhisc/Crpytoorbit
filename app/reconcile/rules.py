@@ -101,7 +101,11 @@ def _duplicates(txs: list[CanonicalTx]) -> list[ExceptionDraft]:
                         f"{extra.asset} twice at {as_utc(extra.ts_utc).strftime('%Y-%m-%d %H:%M')} UTC. "
                         "The first row is kept; the repeat is held out of the ledger and tax estimate until you resolve it."
                     ),
-                    suggested_fix="Confirm the second row is a duplicate export. Resolve to keep it out, or reopen if both fills were real.",
+                    suggested_fix=(
+                        "Check whether the second row is a duplicate export. Choose 'Duplicate export, "
+                        "keep it out' to leave it out of your ledger and tax estimate, or 'Both trades "
+                        "are real' to put it back in."
+                    ),
                     fingerprint=fingerprint("DUPLICATE_TRADE", keys),
                     related_ids=[ordered[0].id, extra.id],
                     exclude_tx_ids=[extra.id],

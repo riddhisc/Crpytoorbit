@@ -1,6 +1,6 @@
 # Architecture
 
-Crypto Orbit is one deployable app. FastAPI is the system of record. The React desk is a client of its OpenAPI contract. Design principles: every exception explains itself, bad rows never crash a file, imports are idempotent, a new exchange is one connector file, and the UI is accessible by default.
+Orbit Ledger is one deployable app. FastAPI is the system of record. The React desk is a client of its OpenAPI contract. Design principles: every exception explains itself, bad rows never crash a file, imports are idempotent, a new exchange is one connector file, and the UI is accessible by default.
 
 ## 14.1 System context
 
@@ -8,7 +8,7 @@ A trader sends untrusted files. Optional external systems are Etherscan (only wi
 
 ```mermaid
 flowchart LR
-  Trader["Aarav, untrusted files"] --> Desk["Crypto Orbit"]
+  Trader["Aarav, untrusted files"] --> Desk["Orbit Ledger"]
   Desk -.-> Etherscan["Etherscan, optional"]
   Desk -.-> Gecko["CoinGecko, optional"]
   Desk -.-> Hook["Webhook receiver, optional"]
@@ -87,3 +87,21 @@ Routes render pages. Pages use feature components and the UI kit. TanStack Query
 GitHub Actions lints, typechecks, tests on SQLite and Postgres, runs Playwright, and builds the Docker image. Render's free web service runs that image. SQLite on the free disk is ephemeral: a restart can drop the file. That is acceptable for the demo and wrong for a customer. Set `DATABASE_URL` to Postgres (the compose profile `postgres`) before real data lands.
 
 See [security.md](security.md), [runbook.md](runbook.md), and [customer-onboarding.md](customer-onboarding.md).
+
+
+## Orbit Ledger additions
+
+- **Match rate.** The headline is records-based: 100 minus the share of imported records tied to an
+  open exception (`app/services/snapshots.py`). The older transfer-based figure stays in
+  `Summary.matched_pct`. Every reconcile run appends a row to `match_snapshot` (migration
+  `0003_match_snapshots`), which feeds the dashboard sparkline through `GET /api/v1/match-rate`.
+- **Migrations and /ready.** `/ready` compares the database revision with the newest script in
+  `alembic/versions` (`app.db.head_revision`). Adding a migration needs no second edit.
+- **Screens.** `app/routers/desk.py` adds `GET /holdings`, `GET /assets/{asset}`, `GET /match-rate`,
+  `GET /connections` and `POST /imports/preview`. `GET /tax` gains `?fy=` and extra fields. Existing
+  routes and fields are unchanged.
+- **Import preview.** `POST /imports/preview` runs the connector parse and counts rows, missing fees,
+  duplicates and errors. It stores nothing.
+- **Resolution reasons.** `app/services/reasons.py` lists, per exception type, the honest choices the
+  review panel may offer. See `docs/planned-overrides.md` for what is deliberately not built.
+- **Tax rules.** See `docs/tax-rules.md`.
