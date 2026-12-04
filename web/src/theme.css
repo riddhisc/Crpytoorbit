@@ -1308,3 +1308,4 @@ details summary {
 .auth-panel > :nth-child(4) { animation-delay: 0.45s; }
 .auth-panel > :nth-child(5) { animation-delay: 0.55s; }
 @keyframes panel-in { from { opacity: 0; transform: translateY(14px); } }
+.starter-more { justify-content: center; margin-top: 20px; }

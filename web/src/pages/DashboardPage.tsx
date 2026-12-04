@@ -16,7 +16,7 @@ import { pickFy } from "@/lib/fy";
 import { formatInrWhole, formatPct, formatQty, plural } from "@/lib/format";
 import { refreshDesk } from "@/lib/queries";
 import { loadSampleData } from "@/lib/sample";
-import { starterHoldings } from "@/lib/starter";
+import { STARTER_VISIBLE, starterHoldings } from "@/lib/starter";
 import { useUi } from "@/stores/ui";
 
 function AssetCard({ item, fy, placeholder = false }: { item: AssetHolding; fy: string | null; placeholder?: boolean }) {
@@ -56,6 +56,7 @@ export function DashboardPage() {
   const holdings = useQuery({ queryKey: ["holdings", storedFy], queryFn: ({ signal }) => api.holdings(storedFy, signal) });
   const sample = useQuery({ queryKey: ["demo-status"], queryFn: ({ signal }) => api.demoStatus(signal) });
   const [clearOpen, setClearOpen] = useState(false);
+  const [showAllStarters, setShowAllStarters] = useState(false);
 
   async function loadSample() {
     if (await loadSampleData()) {
@@ -115,9 +116,16 @@ export function DashboardPage() {
           </Card>
           <h2 className="sr-only">Assets you can import</h2>
           <div className="grid starter">
-            {starterHoldings().map((item) => (
-              <AssetCard key={item.asset} item={item} fy={null} placeholder />
-            ))}
+            {starterHoldings()
+              .slice(0, showAllStarters ? undefined : STARTER_VISIBLE)
+              .map((item) => (
+                <AssetCard key={item.asset} item={item} fy={null} placeholder />
+              ))}
+          </div>
+          <div className="cta-row starter-more">
+            <Button variant="ghost" aria-expanded={showAllStarters} onClick={() => setShowAllStarters(!showAllStarters)}>
+              {showAllStarters ? "Show fewer assets" : "Show more assets"}
+            </Button>
           </div>
         </>
       );
