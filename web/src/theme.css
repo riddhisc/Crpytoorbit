@@ -1315,6 +1315,42 @@ details summary {
 @keyframes panel-in { from { opacity: 0; transform: translateY(14px); } }
 .starter-more { justify-content: center; margin-top: 20px; }
 
+/* Tax page, a year with no sales: the total on the left, what to do next on the right. */
+.card.tax-empty {
+  min-height: 0;
+}
+.tax-empty-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px 48px;
+  align-items: center;
+}
+.tax-empty-note {
+  border-left: 1px solid var(--chip-bg);
+  padding-left: 48px;
+}
+.tax-empty-note h3 {
+  margin: 0;
+}
+.tax-empty-note p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+  max-width: 52ch;
+}
+@media (max-width: 860px) {
+  .tax-empty-grid {
+    grid-template-columns: 1fr;
+  }
+  .tax-empty-note {
+    border-left: 0;
+    padding-left: 0;
+    border-top: 1px solid var(--chip-bg);
+    padding-top: 20px;
+  }
+}
+
 /* ---------- Avatar and profile ---------- */
 .avatar-img {
   width: 100%;
