@@ -8,9 +8,9 @@ import { Card, EmptyState, ErrorState, LoadingBlock } from "@/components/ui/Card
 import { Field } from "@/components/ui/Misc";
 import { PrivacyBlur } from "@/components/ui/PrivacyBlur";
 import { errorText } from "@/lib/errors";
-import { pickFy } from "@/lib/fy";
+import { chooseFy, fyOptions } from "@/lib/fy";
 import { formatInrWhole, formatSignedInr, plural } from "@/lib/format";
-import { selectYear } from "@/lib/tax";
+import { emptyYear, selectYear } from "@/lib/tax";
 import { useUi } from "@/stores/ui";
 
 export function TaxPage() {
@@ -35,16 +35,17 @@ export function TaxPage() {
   } else {
     const data = query.data;
     const years = data.by_financial_year.map((year) => year.financial_year);
-    const fy = pickFy(storedFy, years);
-    const selected = selectYear(data, fy);
+    const options = fyOptions(years);
+    const fy = chooseFy(storedFy, years, options);
+    const selected = fy ? (selectYear(data, fy) ?? emptyYear(fy)) : null;
     const open = data.open_exceptions_affecting_estimate;
     body = (
       <>
-        {years.length > 0 ? (
+        {options.length > 0 ? (
           <div className="filters">
             <Field label="Financial year">
               <select value={fy ?? ""} onChange={(event) => setFy(event.target.value)}>
-                {[...years].sort().reverse().map((year) => (
+                {[...options].reverse().map((year) => (
                   <option key={year} value={year}>
                     {year}
                   </option>
@@ -64,7 +65,10 @@ export function TaxPage() {
             <>
               <Card>
                 <h3>Total estimate</h3>
-                <div className="cap">{selected.financial_year}</div>
+                <div className="cap">
+                  {selected.financial_year}
+                  {selected.sales_count === 0 ? " · no sales in this year" : ""}
+                </div>
                 <div className="big md" data-testid="tax-total">
                   <PrivacyBlur>{formatInrWhole(selected.estimated_tax_inr)}</PrivacyBlur>
                 </div>
