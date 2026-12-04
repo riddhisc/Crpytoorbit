@@ -4,16 +4,19 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/client";
 import { AuthLayout } from "@/components/shell/AuthLayout";
+import { useSession } from "@/lib/session";
 import { Button } from "@/components/ui/Button";
 import { PasswordField } from "@/components/ui/PasswordField";
 
 const MIN_PASSWORD = 10;
+const ACCOUNT_GONE_HINT = "If you signed up before a recent update, your account may need to be created again.";
 
 export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const config = useQuery({ queryKey: ["auth-config"], queryFn: ({ signal }) => api.authConfig(signal) });
   const client = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
+  const session = useSession();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -23,6 +26,8 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
 
   // Single-user mode has no accounts, so there is nothing to sign in to.
   if (config.data && !config.data.auth_required) return <Navigate to="/" replace />;
+  // Already signed in: there is nothing to do on this page.
+  if (session.data?.auth_required) return <Navigate to="/" replace />;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -40,7 +45,9 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
       client.setQueryData(["session"], user);
       navigate(from && from.startsWith("/") ? from : "/", { replace: true });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Something went wrong. Please try again.");
+      const message = caught instanceof Error ? caught.message : "Something went wrong. Please try again.";
+      const wrongLogin = !registering && (caught as { code?: string }).code === "INVALID_CREDENTIALS";
+      setError(wrongLogin ? `${message} ${ACCOUNT_GONE_HINT}` : message);
     } finally {
       setBusy(false);
     }
