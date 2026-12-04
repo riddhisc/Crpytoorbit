@@ -7,43 +7,58 @@ import { useUi } from "@/stores/ui";
 
 export function HelpPage() {
   const [query, setQuery] = useState("");
+  const [topic, setTopic] = useState<"All" | (typeof HELP_TOPICS)[number]>("All");
   const setTourOpen = useUi((s) => s.setTourOpen);
-  const results = searchFaqs(FAQS, query);
-  const topics = HELP_TOPICS.filter((topic) => results.some((faq) => faq.topic === topic));
+  const results = searchFaqs(FAQS, query).filter((faq) => topic === "All" || faq.topic === topic);
+  const topics = HELP_TOPICS.filter((name) => results.some((faq) => faq.topic === name));
 
+  const count = (name: string) => searchFaqs(FAQS, query).filter((faq) => name === "All" || faq.topic === name).length;
   return (
     <AppShell title="Help" hero="title">
       <div className="help-layout">
-        <div className="help-intro card">
-          <h2>How can we help?</h2>
-          <p>Answers to the questions people ask most. Search, or browse by topic below.</p>
+        <aside className="card help-side" aria-label="Find an answer">
           <label className="help-search">
             <span className="sr-only">Search help</span>
             <input
               type="search"
               value={query}
-              placeholder="Search, for example “exception” or “tax”"
+              placeholder="Search questions"
               onChange={(event) => setQuery(event.target.value)}
             />
           </label>
-          <div className="help-shortcuts">
+          <nav aria-label="Topics">
+            <ul className="help-topics">
+              {(["All", ...HELP_TOPICS] as const).map((name) => (
+                <li key={name}>
+                  <button type="button" aria-pressed={topic === name} onClick={() => setTopic(name)}>
+                    <span>{name === "All" ? "All questions" : name}</span>
+                    <span className="help-count">{count(name)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="help-side-foot">
+            <p>New here?</p>
             <Button variant="ghost" onClick={() => setTourOpen(true)}>Take the app tour</Button>
           </div>
-        </div>
+        </aside>
 
-        {results.length === 0 ? (
-          <div className="card help-none" role="status">
-            <h2>No answers found</h2>
-            <p>Nothing matches “{query}”. Try a shorter word, or clear the search to see every question.</p>
-            <div className="cta-row"><Button variant="ghost" onClick={() => setQuery("")}>Clear search</Button></div>
-          </div>
-        ) : (
-          topics.map((topic) => (
-            <section key={topic} className="card help-topic" aria-labelledby={`help-${topic}`}>
-              <h2 id={`help-${topic}`}>{topic}</h2>
-              <div className="help-list">
+        <div className="help-main">
+          {results.length === 0 ? (
+            <div className="card help-none" role="status">
+              <h2>No answers found</h2>
+              <p>Nothing matches “{query}”. Try a shorter word, or clear the search to see every question.</p>
+              <div className="cta-row">
+                <Button variant="ghost" onClick={() => { setQuery(""); setTopic("All"); }}>Clear search</Button>
+              </div>
+            </div>
+          ) : (
+            topics.map((name) => (
+              <section key={name} className="card help-card" aria-labelledby={`help-${name}`}>
+                <h2 id={`help-${name}`}>{name}</h2>
                 {results
-                  .filter((faq) => faq.topic === topic)
+                  .filter((faq) => faq.topic === name)
                   .map((faq) => (
                     <details key={faq.id} className="help-item" open={query.trim() !== "" || undefined}>
                       <summary>{faq.question}</summary>
@@ -59,14 +74,13 @@ export function HelpPage() {
                       </div>
                     </details>
                   ))}
-              </div>
-            </section>
-          ))
-        )}
-
-        <p className="help-foot muted">
-          Tax figures in Orbit Ledger are an ESTIMATE, not tax advice. Check current Income Tax rules or ask a chartered accountant before you file.
-        </p>
+              </section>
+            ))
+          )}
+          <p className="help-foot muted">
+            Tax figures in Orbit Ledger are an ESTIMATE, not tax advice. Check current Income Tax rules or ask a chartered accountant before you file.
+          </p>
+        </div>
       </div>
     </AppShell>
   );
