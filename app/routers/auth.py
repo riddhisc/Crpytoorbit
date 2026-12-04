@@ -61,6 +61,8 @@ class Me(BaseModel):
     auth_required: bool
     display_name: str | None = None
     avatar_url: str | None = None
+    # False until the person has finished or skipped the first-time tour. True when not applicable.
+    onboarded: bool = True
 
 
 def me_for(user: User) -> Me:

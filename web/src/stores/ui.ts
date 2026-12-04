@@ -34,6 +34,9 @@ type UiState = {
   /** Selected financial year, such as "FY 2025-26". Null means "the latest one the server knows". */
   fy: string | null;
   setFy: (fy: string | null) => void;
+  /** True while the first-time tour is on screen (it opens by itself for new accounts, or on request). */
+  tourOpen: boolean;
+  setTourOpen: (open: boolean) => void;
   toasts: Toast[];
   pushToast: (message: string, undo?: () => void) => void;
   dismissToast: (id: number) => void;
@@ -56,6 +59,8 @@ export const useUi = create<UiState>((set, get) => ({
   closeImport: () => set({ importOpen: false, importHint: null }),
   fy: null,
   setFy: (fy) => set({ fy }),
+  tourOpen: false,
+  setTourOpen: (tourOpen) => set({ tourOpen }),
   toasts: [],
   pushToast: (message, undo) => {
     const id = nextToastId++;

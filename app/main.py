@@ -66,7 +66,19 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    for module in (health, auth, account, imports, desk, ledger, exceptions, tax, export, demo, webhooks):
+    for module in (
+        health,
+        auth,
+        account,
+        imports,
+        desk,
+        ledger,
+        exceptions,
+        tax,
+        export,
+        demo,
+        webhooks,
+    ):
         app.include_router(module.router)
     if (DIST / "assets").exists():
         app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")

@@ -19,6 +19,7 @@ export function PrivacyToggle() {
     <button
       type="button"
       className="icon-btn"
+      data-tour="privacy"
       aria-pressed={on}
       aria-label={on ? "Show amounts" : "Hide amounts"}
       title={on ? "Show amounts" : "Hide amounts"}

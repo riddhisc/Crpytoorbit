@@ -11,6 +11,7 @@ import { PrivacyToggle } from "@/components/ui/PrivacyBlur";
 import { Avatar } from "@/components/ui/Avatar";
 import { LogoMark } from "@/components/ui/icons";
 import { CommandPalette } from "@/features/command/CommandPalette";
+import { Tour } from "@/features/tour/Tour";
 import { ImportPanel } from "@/features/import/ImportPanel";
 
 const NAV = [
@@ -80,6 +81,7 @@ function AccountMenu() {
         ref={button}
         type="button"
         className="avatar-btn"
+        data-tour="account"
         aria-label="Account"
         title="Account"
         aria-expanded={open}
@@ -157,7 +159,7 @@ export function AppShell({
             Orbit Ledger
           </Link>
           <div className="links">
-            <ul className={`links-main${menuOpen ? " open" : ""}`} id="primary-links">
+            <ul className={`links-main${menuOpen ? " open" : ""}`} id="primary-links" data-tour="nav">
               {NAV.map((item) => (
                 <li key={item.to}>
                   <Link to={item.to} aria-current={isCurrent(item.to, pathname) ? "page" : undefined}>
@@ -171,7 +173,7 @@ export function AppShell({
                 Menu
               </button>
               <PrivacyToggle />
-              <button type="button" className="cta" onClick={() => openImport()}>
+              <button type="button" className="cta" data-tour="import" onClick={() => openImport()}>
                 Import records →
               </button>
               <AccountMenu />
@@ -182,7 +184,7 @@ export function AppShell({
         {hero === "stepper" ? (
           <section className="hero">
             <h1 className="sr-only">{title}</h1>
-            <div className="stepper" role="group" aria-label="Workflow: import, reconcile, report">
+            <div className="stepper" data-tour="stepper" role="group" aria-label="Workflow: import, reconcile, report">
               {STEPS.map((step) => (
                 <button key={step} type="button" aria-pressed={hot === step} onClick={() => navigate(STEP_ROUTES[step])}>
                   {STEP_LABELS[step]}
@@ -208,6 +210,7 @@ export function AppShell({
       </div>
       <ImportPanel />
       <CommandPalette />
+      <Tour />
       <Toasts />
     </>
   );

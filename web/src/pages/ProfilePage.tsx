@@ -17,6 +17,7 @@ export function ProfilePage() {
   const client = useQueryClient();
   const navigate = useNavigate();
   const toast = useUi((s) => s.pushToast);
+  const setTourOpen = useUi((s) => s.setTourOpen);
   const user = session.data;
   const fileInput = useRef<HTMLInputElement>(null);
   const [name, setName] = useState<string | null>(null);
@@ -161,6 +162,7 @@ export function ProfilePage() {
         <Card wide aria-labelledby="out-h">
           <h2 id="out-h" className="cap">Session</h2>
           <div className="cta-row">
+            <Button variant="ghost" onClick={() => setTourOpen(true)}>Show the app tour again</Button>
             <Button variant="ghost" onClick={() => void signOut()}>Sign out</Button>
           </div>
           <p className="muted">To delete your account and data, go to Settings.</p>

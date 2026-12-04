@@ -452,3 +452,18 @@ def test_change_password(client: TestClient, auth_on: None) -> None:
 
 def test_account_routes_are_off_in_single_user_mode(client: TestClient) -> None:
     assert client.patch("/api/v1/account/profile", json={"display_name": "x"}).status_code == 404
+
+
+def test_first_time_tour_is_marked_once(client: TestClient, auth_on: None) -> None:
+    browser = _browser(client)
+    _sign_up(browser)
+    assert browser.get("/api/v1/auth/me").json()["onboarded"] is False
+    done = browser.post("/api/v1/account/onboarding")
+    assert done.status_code == 200 and done.json()["onboarded"] is True
+    assert browser.post("/api/v1/account/onboarding").json()["onboarded"] is True
+    assert browser.get("/api/v1/auth/me").json()["onboarded"] is True
+    assert _browser(client).post("/api/v1/account/onboarding").status_code == 401
+
+
+def test_tour_is_not_used_in_single_user_mode(client: TestClient) -> None:
+    assert client.get("/api/v1/auth/me").json()["onboarded"] is True

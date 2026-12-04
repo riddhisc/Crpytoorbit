@@ -238,6 +238,7 @@ class User(SQLModel, table=True):
     avatar_mime: str | None = None
     avatar_data: bytes | None = Field(default=None, sa_column=Column(LargeBinary, nullable=True))
     avatar_updated_at: datetime | None = None
+    onboarded_at: datetime | None = None
 
 
 class PasswordReset(SQLModel, table=True):
