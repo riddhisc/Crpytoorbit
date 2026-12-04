@@ -20,3 +20,17 @@ export function selectYear(data: TaxResponse, fy: string | null): TaxYearSelecti
     assets: data.by_asset_financial_year.filter((row) => row.financial_year === fy),
   };
 }
+
+/** A year with no sales, so the page can still show it as zero instead of hiding it. */
+export function emptyYear(fy: string): TaxYearSelection {
+  return {
+    financial_year: fy,
+    sales_count: 0,
+    proceeds_inr: "0",
+    realized_gain_inr: "0",
+    taxable_gain_inr: "0",
+    estimated_tax_inr: "0",
+    tds_inr: "0",
+    assets: [],
+  };
+}
