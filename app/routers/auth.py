@@ -71,7 +71,11 @@ def me_for(user: User) -> Me:
     if user.avatar_data and user.avatar_updated_at:
         avatar = f"/api/v1/account/avatar?v={int(user.avatar_updated_at.timestamp())}"
     return Me(
-        email=user.email, auth_required=True, display_name=user.display_name, avatar_url=avatar
+        email=user.email,
+        auth_required=True,
+        display_name=user.display_name,
+        avatar_url=avatar,
+        onboarded=user.onboarded_at is not None,
     )
 
 
