@@ -40,7 +40,7 @@ environment variables on Render (service, Environment):
 
 | Variable | Example |
 | --- | --- |
-| `PUBLIC_BASE_URL` | `https://crypto-orbit.onrender.com` (used to build the link in the email) |
+| `PUBLIC_BASE_URL` | `https://crypto-orbit.onrender.com` (required: the link in the email is built from it, and no email is sent without it on a secure host) |
 | `SMTP_HOST` / `SMTP_PORT` | `smtp-relay.brevo.com` / `587` (STARTTLS) |
 | `SMTP_USER` / `SMTP_PASSWORD` | the credentials your mail provider gives you |
 | `SMTP_FROM` | `Orbit Ledger <no-reply@your-domain>` |

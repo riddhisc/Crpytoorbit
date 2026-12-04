@@ -5,7 +5,8 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Request, Response
 from pydantic import BaseModel, Field
-from sqlmodel import select
+from sqlalchemy import delete
+from sqlmodel import col, select
 
 from app.auth import (
     authenticate_request,
@@ -158,6 +159,13 @@ def forgot_password(
     _guard_origin(request, settings)
     if not settings.auth_required:
         raise AppError(404, "NOT_FOUND", "Accounts are not used in single-user mode.")
+    # Used and expired links are of no further use, so every request tidies them away.
+    session.execute(
+        delete(PasswordReset).where(
+            (col(PasswordReset.used_at).is_not(None)) | (col(PasswordReset.expires_at) < utcnow())
+        )
+    )
+    session.commit()
     user = session.exec(select(User).where(User.email == normalize_email(body.email))).first()
     if user is not None and user.is_active:
         for old in session.exec(
@@ -176,7 +184,15 @@ def forgot_password(
             )
         )
         session.commit()
-        base = (settings.public_base_url or str(request.base_url)).rstrip("/")
+        # The address in the emailed link comes from PUBLIC_BASE_URL. The request's own Host header
+        # is trusted only for plain-http local development (cookie_secure off), because a forged
+        # Host header could otherwise point the link at another site.
+        if settings.public_base_url:
+            base = settings.public_base_url.rstrip("/")
+        elif not settings.cookie_secure:
+            base = str(request.base_url).rstrip("/")
+        else:
+            base = ""
         background.add_task(
             send_reset_email, settings, user.email, f"{base}/reset-password?token={token}"
         )

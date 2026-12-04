@@ -18,7 +18,8 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
 
-from sqlmodel import Session, select
+from sqlalchemy import delete
+from sqlmodel import Session, col, select
 from starlette.requests import Request
 
 from app.config import Settings
@@ -123,11 +124,8 @@ def start_session(session: Session, user: User, settings: Settings) -> str:
             expires_at=utcnow() + timedelta(days=settings.session_days),
         )
     )
-    # Drop this user's expired sign-ins while we are here, so the table does not grow forever.
-    for stale in session.exec(
-        select(AuthSession).where(AuthSession.user_id == user.id, AuthSession.expires_at < utcnow())
-    ).all():
-        session.delete(stale)
+    # Drop every expired sign-in while we are here, so the table does not grow forever.
+    session.execute(delete(AuthSession).where(col(AuthSession.expires_at) < utcnow()))
     session.commit()
     return token
 

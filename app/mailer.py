@@ -1,6 +1,7 @@
 """Sends the password reset email. Standard library only.
 
-With no SMTP host configured nothing is sent. The link is written to the server log only when
+With no SMTP host configured nothing is sent. A link without a site address (PUBLIC_BASE_URL unset on
+a secure host) is never emailed. The link is written to the server log only when
 PASSWORD_RESET_LOG_LINKS=true, as a stop-gap while a mail server is being set up.
 """
 
@@ -19,6 +20,9 @@ def send_reset_email(settings: Settings, to: str, link: str) -> None:
             logger.warning("password_reset_link", to=to, link=link)
         else:
             logger.info("password_reset_not_sent_no_smtp", to=to)
+        return
+    if not link.startswith(("http://", "https://")):
+        logger.error("password_reset_needs_public_base_url", to=to)
         return
     message = EmailMessage()
     message["Subject"] = "Reset your Orbit Ledger password"

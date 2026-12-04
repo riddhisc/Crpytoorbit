@@ -295,3 +295,75 @@ def test_password_reset_signs_out_other_devices(
         "/api/v1/auth/reset-password", json={"token": token, "password": "a brand new passphrase"}
     )
     assert laptop.get("/api/v1/summary").status_code == 401
+
+
+def test_reset_request_tidies_used_links_and_expired_sessions(
+    client: TestClient, auth_on: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[str] = []
+    monkeypatch.setattr(
+        "app.routers.auth.send_reset_email", lambda _settings, _to, link: sent.append(link)
+    )
+    old_user = _browser(client)
+    email = _sign_up(old_user)
+    other = _email()
+    _sign_up(_browser(client), other)
+    with system_session() as session:
+        session.execute(text("UPDATE auth_session SET expires_at = '2000-01-01 00:00:00'"))
+        session.commit()
+
+    _browser(client).post("/api/v1/auth/forgot-password", json={"email": email})
+    token = sent[-1].split("token=")[1]
+    _browser(client).post(
+        "/api/v1/auth/reset-password", json={"token": token, "password": "a brand new passphrase"}
+    )
+    _browser(client).post("/api/v1/auth/forgot-password", json={"email": other})
+    with system_session() as session:
+        used = session.execute(
+            text("SELECT count(*) FROM password_reset WHERE used_at IS NOT NULL")
+        ).scalar_one()
+    assert used == 0
+
+    # Signing in drops every expired session, not only this person's.
+    _browser(client).post("/api/v1/auth/login", json={"email": other, "password": PASSWORD})
+    with system_session() as session:
+        expired = session.execute(
+            text("SELECT count(*) FROM auth_session WHERE expires_at < '2001-01-01 00:00:00'")
+        ).scalar_one()
+    assert expired == 0
+
+
+def test_reset_link_address_comes_from_public_base_url(
+    client: TestClient, auth_on: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[str] = []
+    monkeypatch.setattr(
+        "app.routers.auth.send_reset_email", lambda _settings, _to, link: sent.append(link)
+    )
+    email = _sign_up(_browser(client))
+
+    # A secure host with no PUBLIC_BASE_URL must not build the link from the Host header.
+    monkeypatch.setenv("COOKIE_SECURE", "true")
+    get_settings.cache_clear()
+    _browser(client).post(
+        "/api/v1/auth/forgot-password", json={"email": email}, headers={"host": "evil.example"}
+    )
+    assert sent[-1].startswith("/reset-password?token=")
+
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://orbit.example/")
+    get_settings.cache_clear()
+    _browser(client).post("/api/v1/auth/forgot-password", json={"email": email})
+    assert sent[-1].startswith("https://orbit.example/reset-password?token=")
+
+
+def test_mailer_refuses_a_link_without_a_site_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    import smtplib
+
+    from app.config import Settings
+    from app.mailer import send_reset_email
+
+    def boom(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("no email should be sent for a relative link")
+
+    monkeypatch.setattr(smtplib, "SMTP", boom)
+    send_reset_email(Settings(smtp_host="smtp.test"), "a@example.com", "/reset-password?token=x")
