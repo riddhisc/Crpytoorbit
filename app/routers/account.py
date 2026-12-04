@@ -132,3 +132,16 @@ def get_avatar(request: Request, session: SystemSession, settings: AppSettings) 
             "Content-Security-Policy": "default-src 'none'",
         },
     )
+
+
+@router.post(
+    "/onboarding", response_model=Me, summary="Mark the first-time tour as finished or skipped"
+)
+def finish_onboarding(request: Request, session: SystemSession, settings: AppSettings) -> Me:
+    user = _signed_in(request, session, settings)
+    if user.onboarded_at is None:
+        user.onboarded_at = utcnow()
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+    return me_for(user)

@@ -349,6 +349,8 @@ export type SessionUser = {
   auth_required: boolean;
   display_name?: string | null;
   avatar_url?: string | null;
+  /** False until the first-time tour is finished or skipped. Missing means "not applicable". */
+  onboarded?: boolean;
 };
 
 export const api = {
@@ -397,6 +399,7 @@ export const api = {
       headers: { "Content-Type": image.type || "application/octet-stream" },
       body: image,
     }),
+  finishOnboarding: () => request<SessionUser>("/api/v1/account/onboarding", { method: "POST" }),
   removeAvatar: () => request<SessionUser>("/api/v1/account/avatar", { method: "DELETE" }),
   deleteAccount: (password: string) =>
     request<string>("/api/v1/auth/me", {

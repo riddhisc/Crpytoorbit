@@ -1352,3 +1352,71 @@ details summary {
   background: var(--chip-bg);
   color: var(--muted);
 }
+
+/* ---------- First-time tour ---------- */
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 200; /* above the nav (20), menus (50) and the import panel */
+}
+.tour-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(17, 17, 17, 0.55);
+}
+.tour-spot {
+  position: fixed;
+  border-radius: 18px;
+  box-shadow: 0 0 0 9999px rgba(17, 17, 17, 0.55), 0 0 0 3px #fff;
+  transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;
+}
+.tour-card {
+  position: fixed;
+  width: min(380px, calc(100vw - 24px));
+  background: #fff;
+  color: var(--ink);
+  border-radius: 20px;
+  padding: 22px 22px 18px;
+  box-shadow: 0 24px 60px -18px rgba(17, 17, 17, 0.5);
+  transition: top 0.25s ease, left 0.25s ease;
+}
+.tour-card h2 {
+  margin: 4px 0 8px;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.tour-card p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.tour-card .tour-count {
+  font-size: 12px;
+  color: var(--muted);
+}
+.tour-dots {
+  display: flex;
+  gap: 6px;
+  margin: 16px 0 14px;
+}
+.tour-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--chip-bg);
+}
+.tour-dots span.on {
+  background: var(--ink);
+}
+.tour-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-spot,
+  .tour-card {
+    transition: none;
+  }
+}
