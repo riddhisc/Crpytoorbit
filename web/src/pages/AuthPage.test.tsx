@@ -8,7 +8,8 @@ import { AuthPage } from "./AuthPage";
 const { login, register, meMock } = vi.hoisted(() => ({
   login: vi.fn(),
   register: vi.fn(),
-  meMock: vi.fn(() => Promise.reject(new Error("not signed in"))),
+  // Typed loosely: the default rejects, and one test resolves it with a signed-in user.
+  meMock: vi.fn<() => Promise<unknown>>(() => Promise.reject(new Error("not signed in"))),
 }));
 
 vi.mock("@/api/client", () => ({
