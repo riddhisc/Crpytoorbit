@@ -17,6 +17,7 @@ export function TaxPage() {
   const storedFy = useUi((state) => state.fy);
   const setFy = useUi((state) => state.setFy);
   const toast = useUi((state) => state.pushToast);
+  const openImport = useUi((state) => state.openImport);
   const query = useQuery({ queryKey: ["tax"], queryFn: ({ signal }) => api.tax(null, signal) });
 
   let body: React.ReactNode;
@@ -39,6 +40,32 @@ export function TaxPage() {
     const fy = chooseFy(storedFy, years, options);
     const selected = fy ? (selectYear(data, fy) ?? emptyYear(fy)) : null;
     const open = data.open_exceptions_affecting_estimate;
+    const total = selected ? (
+      <>
+        <h3>Total estimate</h3>
+        <div className="cap">
+          {selected.financial_year}
+          {selected.sales_count === 0 ? " · no sales in this year" : ""}
+        </div>
+        <div className="big md" data-testid="tax-total">
+          <PrivacyBlur>{formatInrWhole(selected.estimated_tax_inr)}</PrivacyBlur>
+        </div>
+        <div className="cap">
+          TDS <PrivacyBlur>{formatInrWhole(selected.tds_inr)}</PrivacyBlur> (informational)
+        </div>
+        <div className="cta-row" style={{ marginTop: "auto", paddingTop: 16 }}>
+          <a className={btnClass()} href="/api/v1/export/ledger.csv" download onClick={() => toast("Ledger CSV export started")}>
+            Export ledger
+          </a>
+          <a className={btnClass("ghost")} href="/api/v1/export/exceptions.csv" download onClick={() => toast("Exceptions CSV export started")}>
+            Export exceptions
+          </a>
+          <a className={btnClass("ghost")} href="/api/v1/export/report.pdf" download onClick={() => toast("PDF report download started")}>
+            PDF report
+          </a>
+        </div>
+      </>
+    ) : null;
     body = (
       <>
         {options.length > 0 ? (
@@ -63,30 +90,24 @@ export function TaxPage() {
         <div className="grid">
           {selected ? (
             <>
-              <Card>
-                <h3>Total estimate</h3>
-                <div className="cap">
-                  {selected.financial_year}
-                  {selected.sales_count === 0 ? " · no sales in this year" : ""}
-                </div>
-                <div className="big md" data-testid="tax-total">
-                  <PrivacyBlur>{formatInrWhole(selected.estimated_tax_inr)}</PrivacyBlur>
-                </div>
-                <div className="cap">
-                  TDS <PrivacyBlur>{formatInrWhole(selected.tds_inr)}</PrivacyBlur> (informational)
-                </div>
-                <div className="cta-row" style={{ marginTop: "auto", paddingTop: 16 }}>
-                  <a className={btnClass()} href="/api/v1/export/ledger.csv" download onClick={() => toast("Ledger CSV export started")}>
-                    Export ledger
-                  </a>
-                  <a className={btnClass("ghost")} href="/api/v1/export/exceptions.csv" download onClick={() => toast("Exceptions CSV export started")}>
-                    Export exceptions
-                  </a>
-                  <a className={btnClass("ghost")} href="/api/v1/export/report.pdf" download onClick={() => toast("PDF report download started")}>
-                    PDF report
-                  </a>
-                </div>
-              </Card>
+              {selected.assets.length === 0 ? (
+                <Card wide className="tax-empty">
+                  <div className="tax-empty-grid">
+                    <div>{total}</div>
+                    <div className="tax-empty-note">
+                      <h3>{selected.sales_count === 0 ? "No sales in this year" : "Nothing to show"}</h3>
+                      <p>Tax is estimated from your sales. Pick another financial year from the list above, or import your trades to see this one.</p>
+                      <div className="cta-row">
+                        <button type="button" className={btnClass("ghost")} onClick={() => openImport()}>
+                          Import records
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </Card>
+              ) : (
+                <Card>{total}</Card>
+              )}
               {selected.assets.map((row) => {
                 const gain = Number(row.realized_gain_inr);
                 const noTax = Number(row.taxable_gain_inr) === 0 && gain < 0;
