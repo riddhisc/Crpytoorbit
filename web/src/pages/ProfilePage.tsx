@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api, type SessionUser } from "@/api/client";
 import { AppShell } from "@/components/shell/AppShell";
 import { Avatar } from "@/components/ui/Avatar";
-import { Button } from "@/components/ui/Button";
+import { Button, LinkButton } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { PasswordField } from "@/components/ui/PasswordField";
 import { errorText } from "@/lib/errors";
@@ -101,72 +101,108 @@ export function ProfilePage() {
     );
   }
 
+  const shownName = user?.display_name || user?.email?.split("@")[0] || "";
   return (
     <AppShell title="Profile" hero="title">
-      <div className="grid">
-        <Card wide aria-labelledby="pic-h">
-          <h2 id="pic-h" className="cap">Your profile</h2>
-          <div className="profile-head">
-            <span className="profile-avatar" data-testid="profile-avatar">
-              <Avatar user={user} />
-            </span>
-            <div>
-              <p><strong>{user?.display_name || "No name yet"}</strong></p>
-              <p className="muted">{user?.email}</p>
-              <div className="cta-row">
-                <Button variant="ghost" disabled={busy} onClick={() => fileInput.current?.click()}>
-                  {user?.avatar_url ? "Change picture" : "Add a picture"}
-                </Button>
-                {user?.avatar_url ? <Button variant="ghost" onClick={() => void removePicture()}>Remove picture</Button> : null}
+      <div className="account-layout">
+        <aside className="card account-summary" aria-label="Your profile">
+          <span className="profile-avatar" data-testid="profile-avatar">
+            <Avatar user={user} />
+          </span>
+          <p className="account-name">{shownName}</p>
+          <p className="account-email">{user?.email}</p>
+          <div className="account-pic-actions">
+            <Button variant="ghost" disabled={busy} onClick={() => fileInput.current?.click()}>
+              {user?.avatar_url ? "Change picture" : "Add a picture"}
+            </Button>
+            {user?.avatar_url ? (
+              <Button variant="ghost" onClick={() => void removePicture()}>
+                Remove picture
+              </Button>
+            ) : null}
+          </div>
+          <p className="account-hint">PNG, JPEG or WebP. It is cropped to a square.</p>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            hidden
+            aria-label="Profile picture file"
+            onChange={(event) => void pickPicture(event.target.files?.[0])}
+          />
+          {pictureError ? <p role="alert" className="neg">{pictureError}</p> : null}
+        </aside>
+
+        <div className="account-sections">
+          <Card as="section" className="account-section" aria-labelledby="name-h">
+            <header>
+              <h2 id="name-h">Personal information</h2>
+              <p>Your name is shown in the account menu. Your email is how you sign in and cannot be changed here.</p>
+            </header>
+            <form onSubmit={(event) => void saveName(event)}>
+              <div className="account-fields">
+                <label className="field">
+                  <span>Display name</span>
+                  <input value={name ?? user?.display_name ?? ""} maxLength={80} autoComplete="name" placeholder="Your name" onChange={(event) => setName(event.target.value)} />
+                </label>
+                <label className="field">
+                  <span>Email</span>
+                  <input value={user?.email ?? ""} readOnly aria-readonly="true" />
+                </label>
               </div>
-              <input
-                ref={fileInput}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                hidden
-                aria-label="Profile picture file"
-                onChange={(event) => void pickPicture(event.target.files?.[0])}
-              />
-              {pictureError ? <p role="alert" className="neg">{pictureError}</p> : null}
-            </div>
-          </div>
-        </Card>
+              {nameError ? <p role="alert" className="neg">{nameError}</p> : null}
+              <div className="account-footer">
+                <Button type="submit" disabled={name === null}>Save name</Button>
+              </div>
+            </form>
+          </Card>
 
-        <Card wide aria-labelledby="name-h">
-          <h2 id="name-h" className="cap">Name</h2>
-          <form className="profile-form" onSubmit={(event) => void saveName(event)}>
-            <label className="field">
-              <span>Display name</span>
-              <input value={name ?? user?.display_name ?? ""} maxLength={80} autoComplete="name" onChange={(event) => setName(event.target.value)} />
-            </label>
-            <label className="field">
-              <span>Email</span>
-              <input value={user?.email ?? ""} readOnly aria-readonly="true" />
-            </label>
-            {nameError ? <p role="alert" className="neg">{nameError}</p> : null}
-            <div className="cta-row"><Button type="submit" disabled={name === null}>Save name</Button></div>
-          </form>
-        </Card>
+          <Card as="section" className="account-section" aria-labelledby="pw-h">
+            <header>
+              <h2 id="pw-h">Password</h2>
+              <p>Use at least 10 characters. Changing it signs you out on your other devices.</p>
+            </header>
+            <form onSubmit={(event) => void savePassword(event)}>
+              <div className="account-fields">
+                <PasswordField label="Current password" name="current-password" autoComplete="current-password" value={current} onChange={setCurrent} />
+                <PasswordField label="New password" name="new-password" autoComplete="new-password" minLength={10} value={next} onChange={setNext} />
+              </div>
+              {passwordError ? <p role="alert" className="neg">{passwordError}</p> : null}
+              <div className="account-footer">
+                <Button type="submit" disabled={!current || next.length < 10}>Change password</Button>
+              </div>
+            </form>
+          </Card>
 
-        <Card wide aria-labelledby="pw-h">
-          <h2 id="pw-h" className="cap">Password</h2>
-          <form className="profile-form" onSubmit={(event) => void savePassword(event)}>
-            <PasswordField label="Current password" name="current-password" autoComplete="current-password" value={current} onChange={setCurrent} />
-            <PasswordField label="New password" name="new-password" autoComplete="new-password" minLength={10} value={next} onChange={setNext} />
-            <p className="muted">At least 10 characters. Changing it signs you out on your other devices.</p>
-            {passwordError ? <p role="alert" className="neg">{passwordError}</p> : null}
-            <div className="cta-row"><Button type="submit" disabled={!current || next.length < 10}>Change password</Button></div>
-          </form>
-        </Card>
-
-        <Card wide aria-labelledby="out-h">
-          <h2 id="out-h" className="cap">Session</h2>
-          <div className="cta-row">
-            <Button variant="ghost" onClick={() => setTourOpen(true)}>Show the app tour again</Button>
-            <Button variant="ghost" onClick={() => void signOut()}>Sign out</Button>
-          </div>
-          <p className="muted">To delete your account and data, go to Settings.</p>
-        </Card>
+          <Card as="section" className="account-section" aria-labelledby="more-h">
+            <header>
+              <h2 id="more-h">More</h2>
+            </header>
+            <ul className="account-rows">
+              <li>
+                <div>
+                  <strong>App tour</strong>
+                  <p>A short walk through what each part of Orbit Ledger does.</p>
+                </div>
+                <Button variant="ghost" onClick={() => setTourOpen(true)}>Show the app tour again</Button>
+              </li>
+              <li>
+                <div>
+                  <strong>Sign out</strong>
+                  <p>End your session on this device.</p>
+                </div>
+                <Button variant="ghost" onClick={() => void signOut()}>Sign out</Button>
+              </li>
+              <li>
+                <div>
+                  <strong>Delete account</strong>
+                  <p>Permanently erase your account and all of your data.</p>
+                </div>
+                <LinkButton variant="ghost" to="/settings">Go to Settings</LinkButton>
+              </li>
+            </ul>
+          </Card>
+        </div>
       </div>
     </AppShell>
   );
