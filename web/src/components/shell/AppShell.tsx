@@ -20,6 +20,7 @@ const NAV = [
   { to: "/ledger", label: "Ledger" },
   { to: "/tax", label: "Tax" },
   { to: "/connections", label: "Connections" },
+  { to: "/help", label: "Help" },
 ] as const;
 
 const SECTION_TABS = [
