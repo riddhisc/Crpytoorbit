@@ -344,7 +344,12 @@ function postFiles<T>(path: string, files: File[]): Promise<T> {
 }
 
 export type AuthConfig = { auth_required: boolean; allow_registration: boolean };
-export type SessionUser = { email: string; auth_required: boolean };
+export type SessionUser = {
+  email: string;
+  auth_required: boolean;
+  display_name?: string | null;
+  avatar_url?: string | null;
+};
 
 export const api = {
   authConfig: (signal?: AbortSignal) => request<AuthConfig>("/api/v1/auth/config", { signal }),
@@ -374,6 +379,25 @@ export const api = {
       body: JSON.stringify({ token, password }),
     }),
   logout: () => request<string>("/api/v1/auth/logout", { method: "POST" }),
+  updateProfile: (displayName: string) =>
+    request<SessionUser>("/api/v1/account/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ display_name: displayName }),
+    }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<SessionUser>("/api/v1/account/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+    }),
+  uploadAvatar: (image: Blob) =>
+    request<SessionUser>("/api/v1/account/avatar", {
+      method: "PUT",
+      headers: { "Content-Type": image.type || "application/octet-stream" },
+      body: image,
+    }),
+  removeAvatar: () => request<SessionUser>("/api/v1/account/avatar", { method: "DELETE" }),
   deleteAccount: (password: string) =>
     request<string>("/api/v1/auth/me", {
       method: "DELETE",

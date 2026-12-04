@@ -59,6 +59,18 @@ class AuthConfig(BaseModel):
 class Me(BaseModel):
     email: str
     auth_required: bool
+    display_name: str | None = None
+    avatar_url: str | None = None
+
+
+def me_for(user: User) -> Me:
+    """The signed-in person as the browser sees it. The avatar URL carries a version for caching."""
+    avatar = None
+    if user.avatar_data and user.avatar_updated_at:
+        avatar = f"/api/v1/account/avatar?v={int(user.avatar_updated_at.timestamp())}"
+    return Me(
+        email=user.email, auth_required=True, display_name=user.display_name, avatar_url=avatar
+    )
 
 
 def _set_cookie(response: Response, settings: Settings, token: str) -> None:
@@ -118,7 +130,7 @@ def register(
     session.commit()
     session.refresh(user)
     _set_cookie(response, settings, start_session(session, user, settings))
-    return Me(email=user.email, auth_required=True)
+    return me_for(user)
 
 
 @router.post("/login", response_model=Me, summary="Sign in")
@@ -143,7 +155,7 @@ def login(
     if not valid or user is None:
         raise AppError(401, "INVALID_CREDENTIALS", "Incorrect email or password.")
     _set_cookie(response, settings, start_session(session, user, settings))
-    return Me(email=user.email, auth_required=True)
+    return me_for(user)
 
 
 @router.post("/forgot-password", status_code=202, summary="Email a password reset link")
@@ -249,7 +261,7 @@ def me(request: Request, session: SystemSession, settings: AppSettings) -> Me:
     if not settings.auth_required:
         return Me(email="demo-user", auth_required=False)
     user = authenticate_request(session, request, settings)
-    return Me(email=user.email, auth_required=True)
+    return me_for(user)
 
 
 @router.delete("/me", status_code=204, summary="Delete your account and all of your data")

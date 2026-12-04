@@ -18,6 +18,7 @@ from app.errors import register_exception_handlers
 from app.limiter import limiter
 from app.logging import RequestIdMiddleware, setup_logging
 from app.routers import (
+    account,
     auth,
     demo,
     desk,
@@ -65,7 +66,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    for module in (health, auth, imports, desk, ledger, exceptions, tax, export, demo, webhooks):
+    for module in (health, auth, account, imports, desk, ledger, exceptions, tax, export, demo, webhooks):
         app.include_router(module.router)
     if (DIST / "assets").exists():
         app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")

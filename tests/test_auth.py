@@ -367,3 +367,88 @@ def test_mailer_refuses_a_link_without_a_site_address(monkeypatch: pytest.Monkey
 
     monkeypatch.setattr(smtplib, "SMTP", boom)
     send_reset_email(Settings(smtp_host="smtp.test"), "a@example.com", "/reset-password?token=x")
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+
+
+def test_profile_name_and_avatar(client: TestClient, auth_on: None) -> None:
+    browser = _browser(client)
+    _sign_up(browser)
+    me = browser.get("/api/v1/auth/me").json()
+    assert me["display_name"] is None and me["avatar_url"] is None
+
+    named = browser.patch("/api/v1/account/profile", json={"display_name": "  Asha   Rao "})
+    assert named.status_code == 200
+    assert named.json()["display_name"] == "Asha Rao"
+    cleared = browser.patch("/api/v1/account/profile", json={"display_name": "  "})
+    assert cleared.json()["display_name"] is None
+
+    assert (
+        browser.put("/api/v1/account/avatar", content=b"<svg onload=alert(1)>").status_code == 422
+    )
+    big = b"\x89PNG\r\n\x1a\n" + b"0" * (512 * 1024)
+    assert browser.put("/api/v1/account/avatar", content=big).status_code == 413
+    saved = browser.put("/api/v1/account/avatar", content=PNG)
+    assert saved.status_code == 200
+    url = saved.json()["avatar_url"]
+    assert url and url.startswith("/api/v1/account/avatar?v=")
+    image = browser.get("/api/v1/account/avatar")
+    assert image.status_code == 200 and image.content == PNG
+    assert image.headers["content-type"] == "image/png"
+    assert image.headers["x-content-type-options"] == "nosniff"
+
+    # Another person's browser cannot see it, and an anonymous one is turned away.
+    other = _browser(client)
+    assert other.get("/api/v1/account/avatar").status_code == 401
+    _sign_up(other)
+    assert other.get("/api/v1/account/avatar").status_code == 404
+
+    removed = browser.delete("/api/v1/account/avatar")
+    assert removed.json()["avatar_url"] is None
+    assert browser.get("/api/v1/account/avatar").status_code == 404
+
+
+def test_change_password(client: TestClient, auth_on: None) -> None:
+    browser = _browser(client)
+    email = _sign_up(browser)
+    elsewhere = _browser(client)
+    assert (
+        elsewhere.post(
+            "/api/v1/auth/login", json={"email": email, "password": PASSWORD}
+        ).status_code
+        == 200
+    )
+    new = "a brand new passphrase"
+
+    wrong = browser.post(
+        "/api/v1/account/password", json={"current_password": "nope nope nope", "new_password": new}
+    )
+    assert wrong.status_code == 401
+    same = browser.post(
+        "/api/v1/account/password", json={"current_password": PASSWORD, "new_password": PASSWORD}
+    )
+    assert same.status_code == 422
+    short = browser.post(
+        "/api/v1/account/password", json={"current_password": PASSWORD, "new_password": "short"}
+    )
+    assert short.status_code == 422
+
+    done = browser.post(
+        "/api/v1/account/password", json={"current_password": PASSWORD, "new_password": new}
+    )
+    assert done.status_code == 200, done.text
+    assert browser.get("/api/v1/auth/me").status_code == 200  # this browser stays signed in
+    assert elsewhere.get("/api/v1/auth/me").status_code == 401  # every other one is signed out
+    fresh = _browser(client)
+    assert (
+        fresh.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD}).status_code
+        == 401
+    )
+    assert (
+        fresh.post("/api/v1/auth/login", json={"email": email, "password": new}).status_code == 200
+    )
+
+
+def test_account_routes_are_off_in_single_user_mode(client: TestClient) -> None:
+    assert client.patch("/api/v1/account/profile", json={"display_name": "x"}).status_code == 404
