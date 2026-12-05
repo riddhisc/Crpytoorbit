@@ -15,7 +15,7 @@ describe("help content", () => {
 describe("searchFaqs", () => {
   it("returns everything for an empty search", () => expect(searchFaqs(FAQS, "  ")).toHaveLength(FAQS.length));
   it("needs every word to match, ignoring case", () => {
-    const hits = searchFaqs(FAQS, "TDS informational");
+    const hits = searchFaqs(FAQS, "TDS information");
     expect(hits.map((f) => f.id)).toEqual(["tds"]);
   });
   it("finds nothing for nonsense", () => expect(searchFaqs(FAQS, "zzzzqq")).toEqual([]));
