@@ -10,7 +10,19 @@ const { finishOnboarding, sessionData } = vi.hoisted(() => ({
   sessionData: { current: { email: "a@example.com", auth_required: true, onboarded: false } as Record<string, unknown> },
 }));
 vi.mock("@/api/client", () => ({ api: { finishOnboarding } }));
-vi.mock("@/lib/session", () => ({ useSession: () => ({ data: sessionData.current }) }));
+// A real query over the same cache key as the app, so the tour's own cache update is seen by the test too.
+vi.mock("@/lib/session", async () => {
+  const { useQuery } = await import("@tanstack/react-query");
+  return {
+    useSession: () =>
+      useQuery({
+        queryKey: ["session"],
+        queryFn: async () => sessionData.current,
+        initialData: sessionData.current,
+        staleTime: Infinity,
+      }),
+  };
+});
 
 function renderTour() {
   render(
