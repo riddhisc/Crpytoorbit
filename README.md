@@ -35,6 +35,8 @@ It is designed for CSV and public-wallet workflows. It never asks for private ke
 - **Everywhere.** A Hide amounts toggle, toasts, empty states that say what to do next, and keyboard and
   screen-reader support.
 
+Full documentation, page by page, with UI wireframes and the colour system, is in [`documentation/`](documentation/README.md).
+
 ## Contents
 
 - [What it does](#what-it-does)
