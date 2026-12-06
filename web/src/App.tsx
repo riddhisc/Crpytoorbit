@@ -12,6 +12,7 @@ const ConnectionsPage = lazy(() => import("@/pages/ConnectionsPage").then((m) =>
 const AuditPage = lazy(() => import("@/pages/AuditPage").then((m) => ({ default: m.AuditPage })));
 const ProfilePage = lazy(() => import("@/pages/ProfilePage").then((m) => ({ default: m.ProfilePage })));
 const HelpPage = lazy(() => import("@/pages/HelpPage").then((m) => ({ default: m.HelpPage })));
+const TaxGuidePage = lazy(() => import("@/pages/TaxGuidePage").then((m) => ({ default: m.TaxGuidePage })));
 const SettingsPage = lazy(() => import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const AuthPage = lazy(() => import("@/pages/AuthPage").then((m) => ({ default: m.AuthPage })));
 const ForgotPasswordPage = lazy(() => import("@/pages/PasswordResetPages").then((m) => ({ default: m.ForgotPasswordPage })));
@@ -37,6 +38,7 @@ export function App() {
           <Route path="/audit" element={<AuditPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/help" element={<HelpPage />} />
+          <Route path="/tax-guide" element={<TaxGuidePage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/404" element={<NotFoundPage />} />
         </Route>

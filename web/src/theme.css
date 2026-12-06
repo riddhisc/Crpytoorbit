@@ -1723,3 +1723,201 @@ details summary {
     background: var(--chip-bg);
   }
 }
+
+/* ---------- Tax guide ---------- */
+.guide-layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.card.guide-side {
+  min-height: 0;
+  padding: 20px;
+  position: sticky;
+  top: 16px;
+  gap: 12px;
+}
+.guide-count {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.guide-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(62vh, 640px);
+  overflow-y: auto;
+  display: grid;
+  gap: 2px;
+}
+.guide-list button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 15px;
+  text-align: left;
+  color: var(--ink);
+}
+.guide-list button:hover {
+  background: var(--chip-bg);
+}
+.guide-list button[aria-current="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+.guide-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.guide-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2f9e62;
+  flex: none;
+}
+.guide-none {
+  padding: 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.guide-main {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.card.guide-head,
+.card.guide-card {
+  min-height: 0;
+  padding: 28px 32px;
+}
+.guide-title-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.guide-flag {
+  font-size: 44px;
+  line-height: 1;
+}
+.guide-head h2,
+.guide-card h2 {
+  margin: 0;
+}
+.guide-card h2 {
+  margin-bottom: 14px;
+}
+.guide-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.guide-badge {
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--chip-bg);
+  color: var(--ink);
+  font-weight: 600;
+}
+.guide-badge.official {
+  background: #dff3e7;
+  color: #1c6b41;
+}
+.guide-badge.partial {
+  background: #fdf0d2;
+  color: #7a5200;
+}
+.guide-summary {
+  margin: 18px 0 0;
+  font-size: 17px;
+  line-height: 1.55;
+  max-width: 80ch;
+}
+.guide-treatment {
+  margin: 12px 0 0;
+  font-size: 15px;
+}
+.guide-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.guide-table th,
+.guide-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 12px 16px 12px 0;
+  border-top: 1px solid var(--chip-bg);
+}
+.guide-table thead th {
+  border-top: 0;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-top: 0;
+}
+.guide-table tbody th {
+  font-weight: 600;
+  width: 28%;
+  color: var(--ink);
+}
+.guide-table td:nth-child(2) {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.guide-yesno {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+.guide-card p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  max-width: 80ch;
+}
+.guide-facts {
+  display: grid;
+  gap: 18px;
+}
+.guide-fact h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.guide-sources {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+  font-size: 15px;
+}
+@media (max-width: 900px) {
+  .guide-layout {
+    grid-template-columns: 1fr;
+  }
+  .card.guide-side {
+    position: static;
+  }
+  .guide-list {
+    max-height: 260px;
+  }
+  .guide-table td:nth-child(2) {
+    white-space: normal;
+  }
+}
