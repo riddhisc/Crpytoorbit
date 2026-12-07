@@ -293,7 +293,6 @@ Settings are read from environment variables, with `.env` support through Pydant
 | `TRANSFER_TOLERANCE_PCT` | `0.5` | Quantity tolerance used for network fees. |
 | `PRICE_DEVIATION_PCT` | `8` | Threshold for a price-deviation exception. |
 | `FEES_AS_COST` | `false` | Whether fees are included in acquisition cost for the estimate. |
-| `ANTHROPIC_API_KEY` | empty | Optional key for assisted column mapping; the application works without it. |
 
 For a production deployment keep `AUTH_REQUIRED=true`, use Postgres for durable storage, and restrict `CORS_ORIGINS` to known frontend origins.
 

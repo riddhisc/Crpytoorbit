@@ -43,7 +43,6 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     prices_online: bool = False
     etherscan_api_key: str = ""
-    anthropic_api_key: str = ""
     webhook_url: str = ""
     webhook_secret: str = ""
 

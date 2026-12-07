@@ -59,6 +59,6 @@ flowchart LR
 
 ## Optional outside services
 
-All are off unless configured: CoinGecko for missing prices, Etherscan for public wallet transfers, Anthropic for column-mapping hints (header row plus five sample rows only), an outbound webhook receiver, and Resend or SMTP for email.
+All are off unless configured: CoinGecko for missing prices, Etherscan for public wallet transfers, an outbound webhook receiver, and Resend or SMTP for email.
 
 [Back to the documentation index](README.md)

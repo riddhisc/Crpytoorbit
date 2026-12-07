@@ -453,7 +453,7 @@ export const api = {
       `/api/v1/imports/${id}`,
     ),
   suggest: (headers: string[], sample_rows: Record<string, string>[]) =>
-    request<{ suggestions: { field: string; header: string; confidence: number; source: string }[]; llm_used: boolean }>(
+    request<{ suggestions: { field: string; header: string; confidence: number; source: string }[] }>(
       "/api/v1/mapping/suggest",
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ headers, sample_rows }) },
     ),

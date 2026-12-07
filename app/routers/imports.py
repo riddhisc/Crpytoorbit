@@ -32,7 +32,7 @@ from app.schemas import (
 from app.services.export import issues_csv
 from app.services.ingest import content_hash, ingest_files, preflight
 from app.services.jobs import start_job
-from app.services.mapping import suggest_mapping, suggest_with_llm
+from app.services.mapping import suggest_mapping
 from app.services.read import list_issues
 from app.tenancy import get_owned, require_tenant
 
@@ -178,14 +178,11 @@ def import_issues_csv(session: DbSession) -> Response:
 )
 @limiter.limit("30/minute")
 async def mapping_suggest(
-    request: Request, body: MappingSuggestRequest, settings: AppSettings, _actor: Actor
+    request: Request, body: MappingSuggestRequest, _actor: Actor
 ) -> MappingSuggestResponse:
-    fuzzy = suggest_mapping(body.headers, body.sample_rows)
-    llm = await suggest_with_llm(body.headers, body.sample_rows, settings)
-    suggestions = llm or fuzzy
+    suggestions = suggest_mapping(body.headers, body.sample_rows)
     return MappingSuggestResponse(
         suggestions=[MappingSuggestion.model_validate(item) for item in suggestions],
-        llm_used=bool(llm),
     )
 
 

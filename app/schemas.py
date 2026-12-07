@@ -395,7 +395,6 @@ class MappingSuggestRequest(APIModel):
 
 class MappingSuggestResponse(APIModel):
     suggestions: list[MappingSuggestion]
-    llm_used: bool
 
 
 class MappingPreviewRequest(APIModel):

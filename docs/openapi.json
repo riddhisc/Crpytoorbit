@@ -2450,16 +2450,11 @@
             },
             "type": "array",
             "title": "Suggestions"
-          },
-          "llm_used": {
-            "type": "boolean",
-            "title": "Llm Used"
           }
         },
         "type": "object",
         "required": [
-          "suggestions",
-          "llm_used"
+          "suggestions"
         ],
         "title": "MappingSuggestResponse"
       },

@@ -17,7 +17,6 @@ os.environ["AUTH_REQUIRED"] = "false"
 os.environ["COOKIE_SECURE"] = "false"
 os.environ["AUTH_RATE_LIMIT"] = "1000/minute"
 os.environ["ETHERSCAN_API_KEY"] = ""
-os.environ["ANTHROPIC_API_KEY"] = ""
 
 import pytest
 from app.config import get_settings

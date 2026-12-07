@@ -78,7 +78,7 @@ A side panel, opened from the bar, the Dashboard, Connections or the command pal
 
 1. **Choose files.** Drop one or more files, or browse. Accepted: exchange CSV and wallet JSON. Size and row caps apply (5 MB, 50,000 rows by default).
 2. **Preview.** Each file shows a badge: Ready (with counts of rows, missing fees, duplicates and errors), Already imported (the same bytes were uploaded before), or Needs mapping (the header is not recognised). Nothing is saved yet.
-3. **Map columns.** For an unknown file, the mapping editor shows detected headers and suggests a mapping (fuzzy matching, or an AI hint when an Anthropic key is set; only the header and five sample rows are sent). A 10-row preview shows the result, and you can save it as a connector profile so the next file of that shape is recognised.
+3. **Map columns.** For an unknown file, the mapping editor shows detected headers and suggests a mapping (by matching header names and sample values). A 10-row preview shows the result, and you can save it as a connector profile so the next file of that shape is recognised.
 4. **Import.** The upload becomes a background job. The panel polls its progress, then reconciles and refreshes the Dashboard.
 
 [Back to the documentation index](README.md)

@@ -4,7 +4,7 @@ Orbit Ledger is one deployable app. FastAPI is the system of record. The React d
 
 ## 14.1 System context
 
-A trader sends untrusted files. Optional external systems are Etherscan (only with a key, public address only), CoinGecko (prices), a webhook receiver, and Anthropic (headers plus five sample rows, and only if a key is set). No private keys enter the system. Files and inbound JSON are untrusted. The database and the fallback price file are trusted after validation.
+A trader sends untrusted files. Optional external systems are Etherscan (only with a key, public address only), CoinGecko (prices), a webhook receiver. No private keys enter the system. Files and inbound JSON are untrusted. The database and the fallback price file are trusted after validation.
 
 ```mermaid
 flowchart LR
@@ -12,10 +12,9 @@ flowchart LR
   Desk -.-> Etherscan["Etherscan, optional"]
   Desk -.-> Gecko["CoinGecko, optional"]
   Desk -.-> Hook["Webhook receiver, optional"]
-  Desk -.-> LLM["Anthropic, optional, headers only"]
 ```
 
-The trader is outside the trust boundary. Connectors validate every row. The LLM never writes a transaction by itself.
+The trader is outside the trust boundary. Connectors validate every row.
 
 ## 14.2 Containers
 

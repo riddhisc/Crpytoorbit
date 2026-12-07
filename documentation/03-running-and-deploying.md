@@ -39,7 +39,7 @@ With `AUTH_REQUIRED=false` there is no sign-in and one built-in user. Never use 
 | `PASSWORD_RESET_LOG_LINKS` | `false` | Last resort: write reset links to the server log. Anyone who reads the log can reset accounts |
 | `CORS_ORIGINS` | localhost:5173 | Allowed browser origins |
 | `PRICES_ONLINE` | `false` | Refresh missing prices from CoinGecko |
-| `ETHERSCAN_API_KEY`, `ANTHROPIC_API_KEY` | empty | Optional wallet fetch and column-mapping hints |
+| `ETHERSCAN_API_KEY` | empty | Optional live wallet fetch |
 | `WEBHOOK_URL`, `WEBHOOK_SECRET` | empty | Optional outbound webhook |
 | `TAX_RATE_PCT`, `TDS_RATE_PCT`, `FEES_AS_COST` | 30, 1, false | Tax rules (see section 7) |
 | `TRANSFER_WINDOW_HOURS`, `TRANSFER_TOLERANCE_PCT` | 6, 0.5 | Transfer matching window and fee tolerance |

@@ -132,21 +132,15 @@ def test_mapping_preview_and_profile(client: TestClient) -> None:
     assert job["files"][0]["connector"] == "mystery"
 
 
-def test_mapping_without_llm_key(client: TestClient) -> None:
+def test_mapping_suggests_from_headers(client: TestClient) -> None:
     body = {
         "headers": ["Trade Time", "Coin", "Direction", "Units", "Rate", "Charge"],
         "sample_rows": [],
     }
     response = client.post("/api/v1/mapping/suggest", json=body)
     assert response.status_code == 200
-    assert response.json()["llm_used"] is False
-
-
-@pytest.mark.asyncio
-async def test_llm_mapping_skipped_without_key() -> None:
-    from app.services.mapping import suggest_with_llm
-
-    assert await suggest_with_llm(["Date"], [], get_settings()) is None
+    assert response.json()["suggestions"]
+    assert set(response.json()) == {"suggestions"}
 
 
 def test_reset_is_disabled_when_demo_mode_is_off(
